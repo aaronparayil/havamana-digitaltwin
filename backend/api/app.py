@@ -15,6 +15,7 @@ from data_pipeline.sequence_builder import create_sliding_sequences
 from data_pipeline.calendar_features import encode_day_of_year
 from models.convlstm_model import load_trained_model
 from models.baselines import PersistenceBaseline, ClimatologyBaseline, LinearTrendBaseline
+import what_if
 
 KARNATAKA_CITIES = {
     "Bengaluru (Pilot)": {"lat": 12.97, "lon": 77.59, "region": "South Interior Plateau", "y": 7, "x": 24},
@@ -68,16 +69,18 @@ SCALERS = None
 MODEL = None
 DATES = None
 CLIMATOLOGY_MODEL = None
+TRAINING_LIMITS = None  # per-variable (min, max) on land, used to cap What-If inputs
 
 
 def initialize_service():
     """Loads dataset, scalers, baseline models, and trained ConvLSTM2D model into memory."""
-    global DATASET, NORMALIZED_TENSOR, LAND_MASK, SCALERS, MODEL, DATES, CLIMATOLOGY_MODEL
+    global DATASET, NORMALIZED_TENSOR, LAND_MASK, SCALERS, MODEL, DATES, CLIMATOLOGY_MODEL, TRAINING_LIMITS
     
     print("[API]: Initializing HavaMana Climate Forecasting Service...")
     try:
         DATASET, NORMALIZED_TENSOR, LAND_MASK, SCALERS = prepare_full_pipeline()
         DATES = DATASET.time.to_index()
+        TRAINING_LIMITS = what_if.training_limits(NORMALIZED_TENSOR, DATES, LAND_MASK, SCALERS)
         
         # Fit Climatology baseline
         CLIMATOLOGY_MODEL = ClimatologyBaseline()
@@ -493,6 +496,69 @@ def on_demand_predict():
             return jsonify({"error": f"Failed during tensor inference: {str(e)}"}), 400
             
     return jsonify({"error": "Please provide either 'date' or 'sequence' in JSON payload"}), 400
+
+
+@app.route("/api/what-if", methods=["POST"])
+def run_what_if():
+    """
+    Runs the model twice, on the recorded 30-day window and on a changed copy, and
+    returns both forecasts and their difference.
+    JSON body: {"start_date": "YYYY-MM-DD", "rainfall_change_pct": -50..50, "temperature_change_c": -3..3}
+    """
+    # No baseline fallback here: a What-If answer must come from the trained model.
+    if MODEL is None or NORMALIZED_TENSOR is None or TRAINING_LIMITS is None:
+        return jsonify({"error": "The trained model and dataset are not loaded"}), 503
+
+    payload = request.get_json(force=True, silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Send a JSON object with start_date, rainfall_change_pct and temperature_change_c"}), 400
+
+    latest = pd.Timestamp.now().normalize() + pd.DateOffset(years=1)
+    try:
+        start = what_if.parse_start_date(payload.get("start_date"), DATES[config.SEQ_LEN_IN], latest)
+        rain_pct = what_if.parse_change(
+            payload.get("rainfall_change_pct"), "rainfall_change_pct", what_if.RAINFALL_CHANGE_LIMITS)
+        temp_c = what_if.parse_change(
+            payload.get("temperature_change_c"), "temperature_change_c", what_if.TEMPERATURE_CHANGE_LIMITS)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+
+    # Same window choice as /api/forecast/date, so "original" matches the Model page.
+    is_recorded = start in DATES
+    if is_recorded:
+        end_idx = DATES.get_loc(start)
+    else:
+        end_idx = most_recent_historical_analog(DATES, start.month, start.day) + 1
+    window = NORMALIZED_TENSOR[end_idx - config.SEQ_LEN_IN : end_idx]
+    window_dates = DATES[end_idx - config.SEQ_LEN_IN : end_idx]
+
+    changed_window, capping = what_if.apply_changes(
+        window, LAND_MASK, SCALERS, TRAINING_LIMITS, rain_pct, temp_c)
+
+    forecast_dates = pd.date_range(start=start, periods=config.SEQ_LEN_OUT, freq="D")
+    cal_in, cal_out = build_calendar_batch(window_dates, forecast_dates)
+
+    def forecast(model_input):
+        pred = MODEL.predict([model_input[np.newaxis, ...], cal_in, cal_out], verbose=0)[0]
+        return inverse_transform(pred, SCALERS)
+
+    result = what_if.build_comparison(
+        forecast(window), forecast(changed_window), LAND_MASK, forecast_dates, KARNATAKA_CITIES)
+
+    return jsonify({
+        "start_date": start.strftime("%Y-%m-%d"),
+        "horizon_days": config.SEQ_LEN_OUT,
+        "rainfall_change_pct": rain_pct,
+        "temperature_change_c": temp_c,
+        "input_window": {
+            "start": window_dates[0].strftime("%Y-%m-%d"),
+            "end": window_dates[-1].strftime("%Y-%m-%d"),
+            # False when the start date is past the record and an earlier year stands in.
+            "is_recorded_period": bool(is_recorded),
+        },
+        "capping": capping,
+        **result,
+    })
 
 
 if __name__ == "__main__":
