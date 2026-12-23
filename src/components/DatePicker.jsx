@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { Calendar, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react'
+import { longDate } from '../formatDate'
 import './DatePicker.css'
 
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
@@ -18,12 +19,6 @@ function toISO(date) {
 function parseISO(isoStr) {
   const [y, m, d] = isoStr.split('-').map(Number)
   return new Date(y, m - 1, d)
-}
-
-function formatPretty(isoStr) {
-  if (!isoStr) return 'Select a date'
-  const d = parseISO(isoStr)
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 function buildMonthGrid(year, month) {
@@ -109,7 +104,7 @@ export function DatePicker({ value, onChange, minDate }) {
         onClick={() => setIsOpen((v) => !v)}
       >
         <Calendar size={14} />
-        <span>{formatPretty(value)}</span>
+        <span>{value ? longDate(value) : 'Select a date'}</span>
         <ChevronDown size={13} className="date-picker-chevron" />
       </button>
 

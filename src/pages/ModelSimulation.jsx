@@ -14,6 +14,7 @@ import { KarnatakaMap, MapLegend } from '../components/KarnatakaMap'
 import { CITIES, KARNATAKA_LAND_MASK, VAR_NAME, VAR_UNIT } from '../components/karnatakaGrid'
 import { seriesFor } from '../styles/dataColors'
 import { chartOptions, lineSeries } from '../styles/chartTheme'
+import { longDate, shortDate } from '../formatDate'
 import { API_BASE } from '../hooks/useApiHealth'
 import { ModelExplainer } from '../components/ModelExplainer'
 import { InfoTip } from '../components/InfoTip'
@@ -539,20 +540,9 @@ export function ModelSimulation() {
     return currentDateDay.forecast_grid?.[activeVariable]
   }, [currentDateDay, dateViewMode, activeVariable])
 
-  // Formats an ISO date string (YYYY-MM-DD) as "Sep 14, 2026"
-  const formatPrettyDate = (isoStr) => {
-    if (!isoStr) return ''
-    const d = new Date(`${isoStr}T00:00:00`)
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-  }
-
   // Chart Data for City Time Series
   const cityData = forecastData?.city_timeseries?.[selectedCity]
-  const chartDates = cityData?.dates || []
-  const chartLabels = chartDates.map(d => {
-    const parts = d.split('-')
-    return `${parts[1]}/${parts[2]}`
-  })
+  const chartLabels = (cityData?.dates || []).map(shortDate)
 
   const yTitle = activeVariable === 'rainfall' ? 'Rainfall (mm/day)' : 'Temperature (°C)'
 
@@ -588,11 +578,7 @@ export function ModelSimulation() {
   // seamlessly based on what the API actually returned for this date, never on the date's
   // position relative to "today" client-side, so it can never show a stale/wrong label.
   const dateCityData = dateForecast?.city_timeseries?.[selectedCity]
-  const dateChartDates = dateCityData?.dates || []
-  const dateChartLabels = dateChartDates.map(d => {
-    const parts = d.split('-')
-    return `${parts[1]}/${parts[2]}`
-  })
+  const dateChartLabels = (dateCityData?.dates || []).map(shortDate)
   const hasActualComparison = Boolean(dateForecast?.has_ground_truth && dateCityData?.[`actual_${activeVariable}`])
   const comparisonLabel = hasActualComparison ? 'Actual Recorded' : '15-Yr Historical Normal'
 
@@ -733,7 +719,7 @@ export function ModelSimulation() {
             }}
           >
             <span className="replay-date">
-              {formatPrettyDate(r.date)} · unseen test data
+              {longDate(r.date)} · unseen test data
               {dateLoading && selectedDate === r.date && <RefreshCw size={11} className="spin replay-spin" />}
             </span>
             <strong>{r.title}</strong>
@@ -808,7 +794,7 @@ export function ModelSimulation() {
 
       {!dateForecast && dateLoading && (
         <section className="sim-state-card">
-          <RefreshCw size={14} className="spin" /> Running the model on the 30 days before {formatPrettyDate(selectedDate)}…
+          <RefreshCw size={14} className="spin" /> Running the model on the 30 days before {longDate(selectedDate)}…
         </section>
       )}
 
@@ -879,7 +865,7 @@ export function ModelSimulation() {
                   </InfoTip>
                 </span>
                 <p>
-                  Forecast made from the 30 days before {formatPrettyDate(dateForecast.forecast_start_date)} only,
+                  Forecast made from the 30 days before {longDate(dateForecast.forecast_start_date)} only,
                   then scored against what IMD actually recorded, averaged over all 432 land cells.
                 </p>
               </div>
@@ -932,7 +918,7 @@ export function ModelSimulation() {
                       variable={activeVariable}
                       mode={dateViewMode === 'error' ? 'error' : 'forecast'}
                       cities={CITIES}
-                      dateLabel={currentDateDay?.date ? formatPrettyDate(currentDateDay.date) : null}
+                      dateLabel={currentDateDay?.date ? longDate(currentDateDay.date) : null}
                     />
                   </Suspense>
                 )}
@@ -1009,7 +995,7 @@ export function ModelSimulation() {
               className="sim-badge"
               title="Actual calendar dates this scenario forecasts, resolved relative to today"
             >
-              📅 {formatPrettyDate(forecastData.forecast_start_date)} → {formatPrettyDate(forecastData.forecast_end_date)}
+              📅 {longDate(forecastData.forecast_start_date)} → {longDate(forecastData.forecast_end_date)}
             </span>
           )}
         </div>
@@ -1179,7 +1165,7 @@ export function ModelSimulation() {
                   variable={activeVariable}
                   mode={viewMode}
                   cities={CITIES}
-                  dateLabel={currentDayData?.date ? formatPrettyDate(currentDayData.date) : null}
+                  dateLabel={currentDayData?.date ? longDate(currentDayData.date) : null}
                 />
               </Suspense>
             ) : (

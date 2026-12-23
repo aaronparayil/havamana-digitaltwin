@@ -10,6 +10,7 @@ import {
 import { DatePicker } from '../components/DatePicker'
 import { KarnatakaMap, MapLegend } from '../components/KarnatakaMap'
 import { CITIES, VAR_NAME, VAR_UNIT } from '../components/karnatakaGrid'
+import { longDate, shortDate } from '../formatDate'
 import { API_BASE } from '../hooks/useApiHealth'
 import { chartOptions, lineSeries } from '../styles/chartTheme'
 import { SERIES, seriesFor } from '../styles/dataColors'
@@ -40,10 +41,6 @@ function signed(value, digits = 2) {
   const text = Math.abs(value).toFixed(digits)
   if (Number(text) === 0) return text
   return `${value > 0 ? '+' : '−'}${text}`
-}
-
-function prettyDate(iso) {
-  return new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 const sameInputs = (a, b) =>
@@ -180,7 +177,7 @@ export function Scenarios() {
 
   const series = data?.city_timeseries[city]
   const chartData = series && {
-    labels: series.dates.map((d) => `${d.slice(5, 7)}/${d.slice(8, 10)}`),
+    labels: series.dates.map(shortDate),
     datasets: [
       lineSeries('Original', series[`original_${variable}`], seriesFor('ConvLSTM2D')),
       // Dashed and drawn on top (order -1), so both lines show even when they are equal.
@@ -288,7 +285,7 @@ export function Scenarios() {
             </div>
             <div className="whatif-day">
               <label className="control-label" htmlFor="whatif-day">
-                Day +{leadDay} of 14 · {prettyDate(day.date)}
+                Day +{leadDay} of 14 · {longDate(day.date)}
               </label>
               <input
                 id="whatif-day" type="range" className="timeline-slider" min={1} max={14}
@@ -360,7 +357,7 @@ export function Scenarios() {
               />
             </div>
             <div className="context-note">
-              <strong>Input days used:</strong> {prettyDate(data.input_window.start)} to {prettyDate(data.input_window.end)}.{' '}
+              <strong>Input days used:</strong> {longDate(data.input_window.start)} to {longDate(data.input_window.end)}.{' '}
               {data.input_window.is_recorded_period
                 ? 'The changes apply only inside Karnataka.'
                 : 'The IMD record ends before this start date, so the latest recorded days from the same time of year are used instead.'}
