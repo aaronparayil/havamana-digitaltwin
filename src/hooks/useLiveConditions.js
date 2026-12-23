@@ -20,8 +20,8 @@ import { useEffect, useState, useCallback } from 'react'
    the globe. Keep the two clearly separated.
    ========================================================================== */
 
-const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
-const AIR_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality'
+export const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast'
+export const AIR_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality'
 
 /* Two sampling lattices.
 
@@ -35,7 +35,7 @@ const AIR_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality'
 
    Call budget: Open-Meteo counts EVERY location in a multi-point request as a
    separate API call, and the free tier caps requests per hour. The lattices
-   below cost 198 (global) + 56 (India) + 16 (cities) = 270 calls per refresh,
+   below cost 198 (global) + 56 (India) + 40 (20 cities x 2 APIs) = 294 calls per refresh,
    and results are cached (see CACHE_TTL_MS) so reloading the page during a
    demo does not refetch. An earlier, denser version cost 592 calls per load
    and reliably tripped the hourly limit after a couple of reloads. */
@@ -59,15 +59,29 @@ export const gridLons = Array.from({ length: GRID_NX }, (_, i) =>
   +(GRID_BOUNDS.lonMin + (i * (GRID_BOUNDS.lonMax - GRID_BOUNDS.lonMin)) / (GRID_NX - 1)).toFixed(3)
 )
 
+// One or two per region so hovering the globe finds a city almost anywhere
+// in India. Karnataka's four are the model's own pilot cities.
 export const CITIES = [
-  { name: 'Delhi', lat: 28.61, lon: 77.21 },
-  { name: 'Mumbai', lat: 19.08, lon: 72.88 },
-  { name: 'Kolkata', lat: 22.57, lon: 88.36 },
-  { name: 'Chennai', lat: 13.08, lon: 80.27 },
-  { name: 'Bengaluru', lat: 12.97, lon: 77.59 },
-  { name: 'Hyderabad', lat: 17.39, lon: 78.49 },
-  { name: 'Ahmedabad', lat: 23.02, lon: 72.57 },
-  { name: 'Lucknow', lat: 26.85, lon: 80.95 },
+  { name: 'Delhi', state: 'Delhi', lat: 28.61, lon: 77.21 },
+  { name: 'Mumbai', state: 'Maharashtra', lat: 19.08, lon: 72.88 },
+  { name: 'Kolkata', state: 'West Bengal', lat: 22.57, lon: 88.36 },
+  { name: 'Chennai', state: 'Tamil Nadu', lat: 13.08, lon: 80.27 },
+  { name: 'Bengaluru', state: 'Karnataka', lat: 12.97, lon: 77.59 },
+  { name: 'Hyderabad', state: 'Telangana', lat: 17.39, lon: 78.49 },
+  { name: 'Ahmedabad', state: 'Gujarat', lat: 23.02, lon: 72.57 },
+  { name: 'Lucknow', state: 'Uttar Pradesh', lat: 26.85, lon: 80.95 },
+  { name: 'Jaipur', state: 'Rajasthan', lat: 26.91, lon: 75.79 },
+  { name: 'Pune', state: 'Maharashtra', lat: 18.52, lon: 73.86 },
+  { name: 'Bhopal', state: 'Madhya Pradesh', lat: 23.26, lon: 77.41 },
+  { name: 'Patna', state: 'Bihar', lat: 25.59, lon: 85.14 },
+  { name: 'Guwahati', state: 'Assam', lat: 26.14, lon: 91.74 },
+  { name: 'Srinagar', state: 'Jammu & Kashmir', lat: 34.08, lon: 74.80 },
+  { name: 'Chandigarh', state: 'Chandigarh', lat: 30.73, lon: 76.78 },
+  { name: 'Bhubaneswar', state: 'Odisha', lat: 20.30, lon: 85.82 },
+  { name: 'Kochi', state: 'Kerala', lat: 9.93, lon: 76.27 },
+  { name: 'Mangaluru', state: 'Karnataka', lat: 12.91, lon: 74.85 },
+  { name: 'Mysuru', state: 'Karnataka', lat: 12.30, lon: 76.65 },
+  { name: 'Kalaburagi', state: 'Karnataka', lat: 17.33, lon: 76.83 },
 ]
 
 /**
@@ -85,7 +99,7 @@ export function windToUV(speedKmh, dirFromDeg) {
   }
 }
 
-function buildGridUrl(latArr, lonArr) {
+export function buildGridUrl(latArr, lonArr) {
   const lats = []
   const lons = []
   for (let y = 0; y < latArr.length; y++) {
@@ -103,7 +117,7 @@ function buildGridUrl(latArr, lonArr) {
   return `${FORECAST_URL}?${p}`
 }
 
-function buildCityUrl(base, current) {
+export function buildCityUrl(base, current) {
   const p = new URLSearchParams({
     latitude: CITIES.map((c) => c.lat).join(','),
     longitude: CITIES.map((c) => c.lon).join(','),
@@ -119,15 +133,16 @@ function buildCityUrl(base, current) {
    responses are kept in localStorage with a TTL; a reload inside the window
    rehydrates instantly and makes zero network requests. Typed arrays are
    rebuilt from the cached JSON on read, so nothing binary goes to storage. */
-const CACHE_KEY = 'havamana.live.v1'
+const CACHE_KEY = 'havamana.live.v2'
 const CACHE_TTL_MS = 30 * 60 * 1000
 
-function readCache() {
+function readCache({ anyAge = false } = {}) {
   try {
     const raw = localStorage.getItem(CACHE_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw)
-    if (!parsed?.at || Date.now() - parsed.at > CACHE_TTL_MS) return null
+    if (!parsed?.at) return null
+    if (!anyAge && Date.now() - parsed.at > CACHE_TTL_MS) return null
     return parsed
   } catch {
     return null   // private mode, quota, corrupt entry — just refetch
@@ -143,7 +158,45 @@ function writeCache(payload) {
 }
 
 /** Open-Meteo returns a bare object for one point and an array for many. */
-const asArray = (d) => (Array.isArray(d) ? d : [d])
+export const asArray = (d) => (Array.isArray(d) ? d : [d])
+
+export const CITY_WX_FIELDS = 'temperature_2m,wind_speed_10m,wind_direction_10m,relative_humidity_2m'
+export const CITY_AIR_FIELDS = 'pm2_5,pm10,european_aqi,us_aqi'
+
+/** Merges the two per-city responses into one reading per city. */
+export function citiesFrom(cityWx, cityAir) {
+  const wx = asArray(cityWx)
+  const air = asArray(cityAir)
+  return CITIES.map((c, i) => ({
+    ...c,
+    temp: wx[i]?.current?.temperature_2m ?? null,
+    humidity: wx[i]?.current?.relative_humidity_2m ?? null,
+    windSpeed: wx[i]?.current?.wind_speed_10m ?? null,
+    windDir: wx[i]?.current?.wind_direction_10m ?? null,
+    pm25: air[i]?.current?.pm2_5 ?? null,
+    pm10: air[i]?.current?.pm10 ?? null,
+    aqi: air[i]?.current?.us_aqi ?? null,
+    aqiEu: air[i]?.current?.european_aqi ?? null,
+  }))
+}
+
+/* Venue Wi-Fi can accept a connection and then never answer. Without a
+   timeout the page sat on "Loading" indefinitely; now a stalled request
+   gives up and the fallback below takes over. */
+const FETCH_TIMEOUT_MS = 8000
+
+async function fetchWithTimeout(url) {
+  const ctrl = new AbortController()
+  const t = setTimeout(() => ctrl.abort(), FETCH_TIMEOUT_MS)
+  try {
+    return await fetch(url, { signal: ctrl.signal })
+  } catch (err) {
+    if (err.name === 'AbortError') throw new Error('Open-Meteo did not respond in time.')
+    throw err
+  } finally {
+    clearTimeout(t)
+  }
+}
 
 /** Decodes a multi-point response into typed field arrays indexed y * nx + x. */
 function decodeGrid(json, lats, lons, wrap) {
@@ -190,16 +243,17 @@ export function useLiveConditions({ refreshMs = 15 * 60 * 1000 } = {}) {
           observedAt: cached.observedAt,
           error: null,
           fromCache: true,
+          source: 'cache',
         })
         return
       }
     }
     try {
       const [globalRes, gridRes, cityWxRes, cityAirRes] = await Promise.all([
-        fetch(buildGridUrl(globalLats, globalLons)),
-        fetch(buildGridUrl(gridLats, gridLons)),
-        fetch(buildCityUrl(FORECAST_URL, 'temperature_2m,wind_speed_10m,wind_direction_10m,relative_humidity_2m')),
-        fetch(buildCityUrl(AIR_URL, 'pm2_5,pm10,european_aqi,us_aqi')),
+        fetchWithTimeout(buildGridUrl(globalLats, globalLons)),
+        fetchWithTimeout(buildGridUrl(gridLats, gridLons)),
+        fetchWithTimeout(buildCityUrl(FORECAST_URL, CITY_WX_FIELDS)),
+        fetchWithTimeout(buildCityUrl(AIR_URL, CITY_AIR_FIELDS)),
       ])
       if ([globalRes, gridRes, cityWxRes, cityAirRes].some((r) => r.status === 429)) {
         throw new Error(
@@ -220,26 +274,33 @@ export function useLiveConditions({ refreshMs = 15 * 60 * 1000 } = {}) {
       const globalGrid = decodeGrid(globalJson, globalLats, globalLons, true)
       const grid = decodeGrid(gridJson, gridLats, gridLons, false)
 
-      // ---- cities
-      const wx = asArray(cityWx)
-      const air = asArray(cityAir)
-      const cities = CITIES.map((c, i) => ({
-        ...c,
-        temp: wx[i]?.current?.temperature_2m ?? null,
-        humidity: wx[i]?.current?.relative_humidity_2m ?? null,
-        windSpeed: wx[i]?.current?.wind_speed_10m ?? null,
-        windDir: wx[i]?.current?.wind_direction_10m ?? null,
-        pm25: air[i]?.current?.pm2_5 ?? null,
-        pm10: air[i]?.current?.pm10 ?? null,
-        aqi: air[i]?.current?.us_aqi ?? null,
-        aqiEu: air[i]?.current?.european_aqi ?? null,
-      }))
+      const cities = citiesFrom(cityWx, cityAir)
 
       const observedAt = asArray(gridJson)[0]?.current?.time ?? null
       writeCache({ globalJson, gridJson, cities, observedAt })
-      setState({ status: 'ready', grid, globalGrid, cities, observedAt, error: null, fromCache: false })
+      setState({ status: 'ready', grid, globalGrid, cities, observedAt, error: null, fromCache: false, source: 'live' })
     } catch (err) {
-      setState((s) => ({ ...s, status: 'error', error: String(err.message || err) }))
+      const error = String(err.message || err)
+      /* Offline fallback, so the opening screen of a demo is never empty:
+           1. readings already on screen stay (shown as "last known")
+           2. else the last cached readings, however old
+           3. else a real snapshot bundled with the app
+         Each is labelled with its own observation time. */
+      const fallback = readCache({ anyAge: true })
+        ?? { ...(await import('../assets/live-snapshot.json')).default, snapshot: true }
+      setState((s) => {
+        if (s.cities.length) return { ...s, status: 'error', error }
+        return {
+          status: 'error',
+          error,
+          grid: decodeGrid(fallback.gridJson, gridLats, gridLons, false),
+          globalGrid: decodeGrid(fallback.globalJson, globalLats, globalLons, true),
+          cities: fallback.cities,
+          observedAt: fallback.observedAt,
+          fromCache: true,
+          source: fallback.snapshot ? 'snapshot' : 'cache',
+        }
+      })
     }
   }, [])
 
@@ -252,6 +313,12 @@ export function useLiveConditions({ refreshMs = 15 * 60 * 1000 } = {}) {
     const t = setInterval(load, refreshMs)
     return () => clearInterval(t)
   }, [load, refreshMs])
+
+  useEffect(() => {
+    if (state.status !== 'error') return undefined
+    const t = setInterval(() => load({ force: true }), 60 * 1000)
+    return () => clearInterval(t)
+  }, [state.status, load])
 
   return { ...state, reload: () => load({ force: true }) }
 }

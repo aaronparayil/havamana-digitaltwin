@@ -13,6 +13,9 @@ const Globe3D = lazy(() =>
   import('../components/Globe3D').then((m) => ({ default: m.Globe3D }))
 )
 
+// Rows shown before "Show all", so the table doesn't push the page long.
+const TABLE_ROWS = 10
+
 const fmt = (v, digits = 1, suffix = '') =>
   v === null || v === undefined || Number.isNaN(v) ? '—' : `${v.toFixed(digits)}${suffix}`
 
@@ -25,10 +28,11 @@ function compass(deg) {
 }
 
 export function Dashboard() {
-  const { status, grid, globalGrid, cities, observedAt, error, fromCache, reload } = useLiveConditions()
+  const { status, grid, globalGrid, cities, observedAt, error, fromCache, source, reload } = useLiveConditions()
   const navigate = useNavigate()
   const [layer, setLayer] = useState('wind')
   const [sortKey, setSortKey] = useState('aqi')
+  const [showAll, setShowAll] = useState(false)
 
   const today = new Date()
   const dateStr = today.toLocaleDateString('en-IN', {
@@ -82,6 +86,10 @@ export function Dashboard() {
   const hasData = cities.length > 0
   const isOutage = isError && !hasData
   const isStale = isError && hasData
+  const isSnapshot = isStale && source === 'snapshot'
+  const observedLabel = observedAt
+    ? new Date(`${observedAt}Z`).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    : null
 
   return (
     <div className="content-wrap">
@@ -91,7 +99,7 @@ export function Dashboard() {
             {dateStr}
             {hasData && (
               <span className={`live-pill ${isStale ? 'is-stale' : ''}`}>
-                <i /> {isStale ? 'Last known' : fromCache ? 'Cached' : 'Live'}
+                <i /> {isSnapshot ? 'Offline snapshot' : isStale ? 'Last known' : fromCache ? 'Cached' : 'Live'}
               </span>
             )}
           </div>
@@ -102,7 +110,7 @@ export function Dashboard() {
           </p>
         </div>
         <div className="refresh-cluster">
-          {isStale && (
+          {isStale && !isSnapshot && (
             <span className="refresh-note" title={error}>
               Couldn&rsquo;t refresh &mdash; showing last reading
             </span>
@@ -124,8 +132,21 @@ export function Dashboard() {
         </div>
       )}
 
+      {/* No internet at the venue: say plainly what is on screen. */}
+      {isSnapshot && (
+        <div className="offline-note" role="status">
+          <AlertCircle size={15} />
+          <span>
+            <strong>Offline.</strong> Showing real Open-Meteo readings saved on {observedLabel ?? 'an earlier date'}.
+            Live data comes back by itself when the connection does. The Karnataka model works fully offline.
+          </span>
+        </div>
+      )}
+
       {/* ------------------------------------------------------- stat tiles */}
-      <section className="metrics-grid globe-stats">
+      {/* Shimmer instead of "—" while the first reading is in flight, so an
+          empty tile never reads as missing data. */}
+      <section className={`metrics-grid globe-stats ${isLoading && !hasData ? 'is-loading' : ''}`} aria-busy={isLoading && !hasData}>
         <div className="metric-card">
           <div className="metric-icon"><Thermometer size={18} /></div>
           <div className="metric-copy">
@@ -134,7 +155,7 @@ export function Dashboard() {
             <small>
               {summary.hottest
                 ? <>warmest <em>{summary.hottest.name} {fmt(summary.hottest.temp, 1, '°C')}</em></>
-                : <em>across 8 cities</em>}
+                : <em>across {cities.length || '—'} cities</em>}
             </small>
           </div>
         </div>
@@ -168,7 +189,7 @@ export function Dashboard() {
           <div className="metric-copy">
             <span>Mean PM2.5</span>
             <strong>{fmt(summary.avgPm, 1)}</strong>
-            <small><em>µg/m³ across 8 cities</em></small>
+            <small><em>µg/m³ across {cities.length || '—'} cities</em></small>
           </div>
         </div>
       </section>
@@ -193,15 +214,16 @@ export function Dashboard() {
           </div>
         </div>
 
-        <div className="globe-stage">
-          <Suspense fallback={<div className="globe-loading">Loading globe…</div>}>
+        <div className="globe-stage" data-tour="globe">
+          <Suspense fallback={<div className="globe-loading"><RefreshCw size={14} className="spin" />Loading 3D globe…</div>}>
             <Globe3D
               grid={grid}
               globalGrid={globalGrid}
               cities={cities}
               layer={layer}
               observedAt={observedAt}
-              onDrillToModel={() => navigate('/model-test')}
+              source={isSnapshot ? 'snapshot' : isStale ? 'last-known' : 'live'}
+              onDrillToModel={() => navigate('/model-test', { viewTransition: true })}
             />
           </Suspense>
         </div>
@@ -227,7 +249,7 @@ export function Dashboard() {
       </section>
 
       {/* ------------------------------------------------------- city table */}
-      <section className="panel" style={{ marginTop: 'var(--space-4)' }}>
+      <section className="panel" style={{ marginTop: 'var(--space-4)' }} data-tour="city-table">
         <div className="panel-heading">
           <div>
             <span className="section-kicker">Major cities · observed now</span>
@@ -252,7 +274,7 @@ export function Dashboard() {
         <div className="benchmark-table-wrap">
           <table className="benchmark-table">
             <caption className="sr-only">
-              Live observed conditions for eight Indian cities from Open-Meteo.
+              Live observed conditions for Indian cities from Open-Meteo.
             </caption>
             <thead>
               <tr>
@@ -270,7 +292,7 @@ export function Dashboard() {
               {isLoading && (
                 <tr><td colSpan={8} style={{ textAlign: 'center' }}>Fetching live readings…</td></tr>
               )}
-              {!isLoading && sortedCities.map((c) => {
+              {!isLoading && (showAll ? sortedCities : sortedCities.slice(0, TABLE_ROWS)).map((c) => {
                 const band = aqiBand(c.aqi)
                 return (
                   <tr key={c.name}>
@@ -278,6 +300,7 @@ export function Dashboard() {
                       <span className="model-cell">
                         <i style={{ background: band.color }} />
                         {c.name}
+                        <small className="city-state">{c.state}</small>
                       </span>
                     </th>
                     <td>{fmt(c.temp, 1, '°C')}</td>
@@ -299,6 +322,12 @@ export function Dashboard() {
           </table>
         </div>
 
+        {sortedCities.length > TABLE_ROWS && (
+          <button className="table-more" onClick={() => setShowAll((v) => !v)}>
+            {showAll ? 'Show fewer' : `Show all ${sortedCities.length} cities`}
+          </button>
+        )}
+
         <div className="aqi-key">
           {AQI_BANDS.slice(0, 5).map((b) => (
             <span key={b.label}>
@@ -313,7 +342,7 @@ export function Dashboard() {
         <p>
           Wind, temperature, precipitation and air quality on this page are live observations
           from <a href="https://open-meteo.com" target="_blank" rel="noreferrer">Open-Meteo <ArrowUpRight size={12} /></a>,
-          sampled on a 13×12 lattice over the subcontinent and refreshed every 15 minutes.
+          sampled on a global 11×18 lattice with a denser 8×7 inset over India, and refreshed every 15 minutes.
           Coastlines and borders are Natural Earth. None of it is produced by this project's
           ConvLSTM model, which forecasts rainfall and temperature for Karnataka only —
           see <strong>Model Simulation</strong> for that.

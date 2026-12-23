@@ -669,3 +669,99 @@ capped so the
 .map-canvas-container {
   background: var(--surface-sunk);
 }
+
+.city-state {
+  margin-left: 8px;
+  font: 400 10px/1 var(--font-sans);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-muted);
+}
+
+.table-more {
+  display: block;
+  width: 100%;
+  padding: var(--space-3);
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--line);
+  color: var(--accent);
+  font: 500 13px/1 var(--font-sans);
+  cursor: pointer;
+}
+
+.table-more:hover {
+  background: var(--surface-2);
+}
+
+/* Stat-tile placeholders while the live feed loads. */
+.globe-stats.is-loading .metric-copy strong,
+.globe-stats.is-loading .metric-copy small {
+  color: transparent;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--surface-2) 0%, var(--surface-3) 50%, var(--surface-2) 100%);
+  background-size: 200% 100%;
+  animation: tile-shimmer 1.2s ease-in-out infinite;
+}
+
+.globe-stats.is-loading .metric-copy strong {
+  width: 110px;
+}
+
+.globe-stats.is-loading .metric-copy small {
+  display: inline-block;
+  width: 140px;
+  margin-top: 4px;
+}
+
+/* Values only; the tile labels stay readable. !important beats the inline
+   AQI band colour on the air-quality value. */
+.globe-stats.is-loading .metric-copy strong,
+.globe-stats.is-loading .metric-copy small,
+.globe-stats.is-loading .metric-copy strong *,
+.globe-stats.is-loading .metric-copy small * {
+  color: transparent !important;
+}
+
+@keyframes tile-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .globe-stats.is-loading .metric-copy strong,
+  .globe-stats.is-loading .metric-copy small {
+    animation: none;
+  }
+}
+
+.globe-loading svg {
+  color: var(--accent);
+  margin-right: 8px;
+  vertical-align: -3px;
+}
+
+/* Offline notice on the Overview page (bundled snapshot in use). */
+.offline-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: var(--space-4);
+  padding: 10px var(--space-4);
+  border: 1px solid var(--status-warning-sunk);
+  border-left: 3px solid var(--status-warning);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  color: var(--ink-secondary);
+  font: 400 13px/1.5 var(--font-sans);
+}
+
+.offline-note svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--status-warning);
+}
+
+.offline-note strong {
+  color: var(--ink);
+}
