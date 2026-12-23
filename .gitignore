@@ -26,8 +26,8 @@ data/**/*.grd
 *.njsproj
 *.sln
 *.sw?
-
-# Backend: generated caches and Python bytecode
 backend/data_cache/*.nc
+
+# Python bytecode
 __pycache__/
-*.pyc
+*.py[cod]
