@@ -526,6 +526,18 @@
   margin-top: var(--space-3);
 }
 
+/* Above the plot, not over it: other lines on the chart may still hold data. */
+.no-rain-note {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font: 500 13px/1.4 var(--font-sans);
+  text-align: center;
+}
+
 /* ========================================================== stat tiles */
 
 .metrics-row {

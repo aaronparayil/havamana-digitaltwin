@@ -10,6 +10,7 @@ import {
 import { DatePicker } from '../components/DatePicker'
 import { KarnatakaMap, MapLegend } from '../components/KarnatakaMap'
 import { CITIES, VAR_NAME, VAR_UNIT } from '../components/karnatakaGrid'
+import { NoRainNote } from '../components/NoRainNote'
 import { longDate, shortDate } from '../formatDate'
 import { API_BASE } from '../hooks/useApiHealth'
 import { chartOptions, lineSeries } from '../styles/chartTheme'
@@ -347,6 +348,10 @@ export function Scenarios() {
                 ))}
               </select>
             </div>
+            <NoRainNote
+              variable={variable}
+              values={[...series.original_rainfall, ...series.changed_rainfall]}
+            />
             <div className="chart-area">
               <Line
                 data={chartData}

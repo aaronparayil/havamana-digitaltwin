@@ -9,6 +9,7 @@ import { chartOptions as sharedChartOptions, lineSeries, barSeries } from '../st
 import { seriesFor } from '../styles/dataColors'
 import { API_BASE } from '../hooks/useApiHealth'
 import { InfoTip } from '../components/InfoTip'
+import { NoRainNote } from '../components/NoRainNote'
 import '../pages/ModelSimulation.css'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, Title, ChartTooltip, Legend, Filler)
@@ -313,6 +314,11 @@ export function Comparisons() {
             <div className="chart-card">
               <span className="section-kicker">Regional Snapshot · tomorrow</span>
               <h2 className="card-title">Karnataka Cities — Day +1 Forecast</h2>
+              <NoRainNote
+                variable={activeVariable}
+                values={cityBarData?.datasets[0].data}
+                text="No rain forecast for this date"
+              />
               <div className="chart-area">
                 {cityBarData ? <Bar data={cityBarData} options={barOpts} /> : null}
               </div>

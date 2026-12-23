@@ -18,6 +18,7 @@ import { longDate, shortDate } from '../formatDate'
 import { API_BASE } from '../hooks/useApiHealth'
 import { ModelExplainer } from '../components/ModelExplainer'
 import { InfoTip } from '../components/InfoTip'
+import { NoRainNote } from '../components/NoRainNote'
 
 // Loaded only when the 3D tab is opened — keeps three.js out of the main bundle.
 const ForecastTerrain3D = lazy(() =>
@@ -953,6 +954,7 @@ export function ModelSimulation() {
                   ))}
                 </select>
               </div>
+              <NoRainNote variable={activeVariable} values={dateCityData?.pred_rainfall} />
               <div className="chart-area">
                 <Line data={dateLineChartData} options={dateLineChartOptions} />
               </div>
@@ -1236,6 +1238,7 @@ export function ModelSimulation() {
             </select>
           </div>
 
+          <NoRainNote variable={activeVariable} values={cityData?.pred_rainfall} />
           <div className="chart-area">
             <Line data={lineChartData} options={lineChartOptions} />
           </div>
