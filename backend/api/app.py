@@ -317,7 +317,7 @@ def get_future_forecast():
     Predicts future unseen days beyond the training/historical dataset based on user-selected scenarios.
     Returns:
     - forecast_grid: Future physical predicted values (ConvLSTM2D)
-    - climatology_grid: 15-year historical normal (2010-2025) for the corresponding calendar days
+    - climatology_grid: 11-year historical normal (2010-2020) for the corresponding calendar days
     - anomaly_grid: Difference (Forecast - Climatology Normal)
     - city_timeseries: City future forecasts vs historical baseline
     """
@@ -375,7 +375,7 @@ def get_future_forecast():
 
     pred_phys = inverse_transform(pred_norm, SCALERS)
 
-    # 15-Year Climatology Normal for these exact calendar dates
+    # 11-year (2010-2020) climatology normal for these exact calendar dates
     clim_norm = CLIMATOLOGY_MODEL.predict_for_dates(pd.DatetimeIndex([future_start]), 1)[0]
     clim_phys = inverse_transform(clim_norm, SCALERS)
 

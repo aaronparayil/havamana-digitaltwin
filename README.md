@@ -1,8 +1,9 @@
 # HavaMana: Climate Digital Twin (Phase 1)
 
-An AI-powered digital twin of Karnataka's climate. A ConvLSTM2D model trained on 15 years
-of IMD gridded observations (2010–2025) takes the last 30 days of rainfall, maximum and
-minimum temperature on a 32×32 grid (~22 km cells) and forecasts the next 14 days.
+An AI-powered digital twin of Karnataka's climate. A ConvLSTM2D model takes the last 30 days
+of rainfall, maximum and minimum temperature on a 32×32 grid (~22 km cells) and forecasts the
+next 14 days. It uses 16 years of IMD gridded observations (2010–2025): 2010–2020 for training,
+2021–2022 for validation and 2023–2025 for testing.
 
 The app has four pages:
 
@@ -67,7 +68,7 @@ python -m pytest backend/tests                # API and What-If tests, no datase
    match r = 0.94.
 4. **Comparisons.** The honest scorecard. Temperature is the model's strength: best
    Tmin overall, and best of four models for Tmax on days 2–5 and Tmin on days 2–7.
-   Rainfall is the open problem, and that sets up Phase 2.
+   Rainfall is the open problem, and improving it is future work.
 5. **What-If.** Keep 1 July 2024, set rainfall to −20% and press **Run**. The average rainfall
    forecast drops by about 0.55 mm/day (6%). Reset, then try temperature +2 °C.
 
@@ -102,6 +103,8 @@ Presenter tips:
 
 ## Future work
 
+- **Better rainfall forecasts:** reduce the light rain the model predicts on dry days.
+- **Live IMD feed:** start forecasts from current observations instead of the latest recorded year.
 - **Sector impact layers:** what a forecast means for farming, reservoirs and urban heat.
 - **INSAT satellite data:** combine ISRO satellite products with the IMD grids to improve
   rainfall where weather stations are sparse.

@@ -43,7 +43,7 @@ function bestFor(models, variable, stat) {
 // One line per forecaster, shown from the ⓘ beside its name.
 const MODEL_BLURBS = {
   ConvLSTM2D: 'This project’s neural network. It learns how rain and heat move across the map from 11 years of data.',
-  Climatology: 'Predicts the 15-year average for each date. Knows the seasons, but not this week’s weather.',
+  Climatology: 'Predicts the 11-year average (2010–2020) for each date. Knows the seasons, but not this week’s weather.',
   Persistence: 'Predicts that every coming day looks exactly like today. Hard to beat for tomorrow, poor after that.',
   LinearTrend: 'Extends each square’s trend over the last 30 days in a straight line.',
 }
@@ -280,11 +280,11 @@ export function Comparisons() {
             <p>
               <strong>Temperature is where the model is strongest.</strong> It has the lowest overall minimum-temperature
               error, and it is the best of the four models for Tmax from day 2 to day 5 and for Tmin from day 2 to day 7.
-              After about a week, climatology (the 15-year average for each date) catches up, as it does for any
+              After about a week, climatology (the 11-year average for each date, 2010–2020) catches up, as it does for any
               weather model. <strong>Rainfall is the open problem.</strong> Averaged over every day, the model&rsquo;s error is
               higher than the baselines&rsquo;. It forecasts light rain on many days that stay dry and underestimates
               downpours. It still places heavy monsoon rain in the right districts (try the replays on the Model page),
-              and correcting that dry-day bias is a Phase 2 goal.
+              and correcting that dry-day bias is future work.
             </p>
           </section>
 

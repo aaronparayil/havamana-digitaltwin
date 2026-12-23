@@ -80,7 +80,7 @@ const fmt = (v) => (typeof v === 'number' ? v.toFixed(2) : '—')
 
 const BENCH_ROWS = [
   { key: 'ConvLSTM2D', label: 'ConvLSTM2D (state model)' },
-  { key: 'Climatology', label: 'Climatology baseline (15-yr mean)' },
+  { key: 'Climatology', label: 'Climatology (11-year, 2010–2020)' },
   { key: 'Persistence', label: 'Persistence baseline (repeat day 0)' },
   { key: 'LinearTrend', label: 'Linear trend extrapolation' },
 ]
@@ -560,7 +560,7 @@ export function ModelSimulation() {
         { fill: true }
       ),
       lineSeries(
-        '15-yr historical normal',
+        '11-year normal (2010–2020)',
         cityData?.[`climatology_${activeVariable}`] ?? [],
         seriesFor('Climatology'),
         { dashed: true }
@@ -574,14 +574,14 @@ export function ModelSimulation() {
   })
 
   // Chart Data for the date-explorer City Time Series: predicted vs. actual recorded when
-  // ground truth exists (historical dates), or vs. the 15-Yr historical normal as the most
+  // ground truth exists (historical dates), or vs. the 11-year normal (2010–2020) as the most
   // meaningful reference when it doesn't (future dates) — the comparison series switches
   // seamlessly based on what the API actually returned for this date, never on the date's
   // position relative to "today" client-side, so it can never show a stale/wrong label.
   const dateCityData = dateForecast?.city_timeseries?.[selectedCity]
   const dateChartLabels = (dateCityData?.dates || []).map(shortDate)
   const hasActualComparison = Boolean(dateForecast?.has_ground_truth && dateCityData?.[`actual_${activeVariable}`])
-  const comparisonLabel = hasActualComparison ? 'Actual Recorded' : '15-Yr Historical Normal'
+  const comparisonLabel = hasActualComparison ? 'Actual Recorded' : '11-Year Normal (2010–2020)'
 
   const dateLineChartData = {
     labels: dateChartLabels,
@@ -601,7 +601,7 @@ export function ModelSimulation() {
           )]
         : (dateCityData?.[`climatology_${activeVariable}`]
             ? [lineSeries(
-                '15-yr historical normal',
+                '11-year normal (2010–2020)',
                 dateCityData[`climatology_${activeVariable}`],
                 seriesFor('Climatology'),
                 { dashed: true }
@@ -622,7 +622,7 @@ export function ModelSimulation() {
         <div>
           <div className="sim-badge-row">
             <span className="sim-badge active"><i /> Karnataka High-Resolution Pilot</span>
-            <span className="sim-badge">15-Year IMD Foundation (2010–2025)</span>
+            <span className="sim-badge">16-Year IMD Foundation (2010–2025)</span>
             <span className="sim-badge">
               Resolution: ~22 km Grid
             </span>
@@ -860,7 +860,7 @@ export function ModelSimulation() {
                   How the model did in this window
                   <InfoTip>
                     <strong>Model error</strong> is how far off the forecast was, on average, across
-                    Karnataka. It is compared with <strong>climatology</strong>, the 15-year average for
+                    Karnataka. It is compared with <strong>climatology</strong>, the 11-year average (2010–2020) for
                     those dates: a forecast is only useful if it beats that. <strong>Pattern match r</strong>{' '}
                     shows whether the highs and lows are in the right places (1.0 is perfect).
                   </InfoTip>
@@ -1033,7 +1033,7 @@ export function ModelSimulation() {
             Layer:
             <InfoTip>
               <strong>Future forecast</strong>: what the model predicts.{' '}
-              <strong>15-yr normal</strong>: the average for these dates, 2010–2025.{' '}
+              <strong>11-year normal</strong>: the average for these dates, 2010–2020.{' '}
               <strong>State anomaly</strong>: forecast minus normal. For temperature, red is
               hotter than usual and blue is cooler. For rainfall, red is drier and blue is wetter.
             </InfoTip>
@@ -1049,7 +1049,7 @@ export function ModelSimulation() {
               className={`pill-btn ${viewMode === 'climatology' ? 'active' : ''}`}
               onClick={() => setViewMode('climatology')}
             >
-              15-Yr Normal
+              11-Year Normal (2010–2020)
             </button>
             <button
               className={`pill-btn ${viewMode === 'anomaly' ? 'active' : ''}`}
@@ -1130,7 +1130,7 @@ export function ModelSimulation() {
             <div>
               <span className="section-kicker">Karnataka Spatial Grid (32×32 High-Res)</span>
               <h2 className="card-title">
-                {viewMode === 'forecast' ? 'ConvLSTM2D State Forecast' : viewMode === 'climatology' ? '15-Year Historical Normal' : 'Projected Climate Anomaly'} — {activeVariable.toUpperCase()}
+                {viewMode === 'forecast' ? 'ConvLSTM2D State Forecast' : viewMode === 'climatology' ? '11-Year Normal (2010–2020)' : 'Projected Climate Anomaly'} — {activeVariable.toUpperCase()}
               </h2>
             </div>
             <div className="map-card-tools">
@@ -1246,7 +1246,7 @@ export function ModelSimulation() {
           <div className="context-note">
             💡 <strong>Where the inputs come from:</strong> the IMD record in this pilot runs to 31 Dec 2025. For dates
             after that, the twin is seeded with the latest recorded 30 days from the same time of year, then
-            forecasts the calendar dates shown. A live IMD feed replaces this in Phase 2. To see the model scored
+            forecasts the calendar dates shown. Using a live IMD feed instead is future work. To see the model scored
             against reality, use <strong>Replay &amp; verify</strong>.
           </div>
         </div>

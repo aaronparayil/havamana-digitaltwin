@@ -94,7 +94,9 @@ export function MapLegend({ variable, mode }) {
         )}
         {mode === 'anomaly' && (
           <div className="legend-ticks legend-ticks-diverging">
-            <span>below</span><span>normal</span><span>above</span>
+            <span>{variable === 'rainfall' ? 'drier' : 'below'}</span>
+            <span>normal</span>
+            <span>{variable === 'rainfall' ? 'wetter' : 'above'}</span>
           </div>
         )}
       </div>

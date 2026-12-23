@@ -67,7 +67,7 @@ const STEPS = [
 ]
 
 const GLOSSARY = [
-  ['Climatology', 'The 15-year average for that calendar date. The "normal" to beat.'],
+  ['Climatology', 'The 11-year average (2010–2020) for that calendar date. The "normal" to beat.'],
   ['Persistence', 'A baseline that assumes tomorrow looks exactly like today.'],
   ['Anomaly', 'How far the forecast is above or below the normal for that date.'],
   ['Lead day', 'How far ahead a forecast looks. Day +1 is tomorrow.'],

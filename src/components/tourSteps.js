@@ -60,7 +60,7 @@ export const TOUR_STEPS = [
     route: '/model-test',
     target: '[data-tour="chart"]',
     title: 'One city over 14 days',
-    body: 'The forecast for the city you picked, next to the 15-year normal for the same dates.',
+    body: 'The forecast for the city you picked, next to the 11-year normal (2010–2020) for the same dates.',
   },
   {
     route: '/model-test',
@@ -75,7 +75,7 @@ export const TOUR_STEPS = [
     target: '[data-tour="skill"]',
     wait: 10000,
     title: 'The scorecard',
-    body: 'The model forecast this heatwave from the 30 days before it. Here it is scored against what IMD actually recorded, and against the 15-year average.',
+    body: 'The model forecast this heatwave from the 30 days before it. Here it is scored against what IMD actually recorded, and against the 11-year average (2010–2020).',
   },
   {
     route: '/comparisons',
