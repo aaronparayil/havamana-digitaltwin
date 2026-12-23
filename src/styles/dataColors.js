@@ -82,14 +82,25 @@ export const RAMP_TEMP = ['#4a2616', '#7a3316', '#a8441d', '#d95926', '#ef8a54',
 export const RAMP_ERROR = ['#461b1e', '#7a2326', '#a82f33', '#d03b3b', '#e87a76', '#ffb8b2']
 
 /* ------------------------------------------------------------- diverging --
-   Cool = below normal, warm = above normal, neutral slate = no departure.
+   Two opposite arms and a neutral slate for "no departure". Which arm means
+   "above" depends on the variable, see divergingFor().
    Arms are luminance-matched about the midpoint (measured dL +-0.097 /
    +-0.261 / +-0.497), so a -3 anomaly and a +3 anomaly look equally strong.
    An eyeballed red/blue pair fails this and quietly biases the map. */
 export const DIVERGING = {
-  cool: ['#2f6aa8', '#5598e7', '#9ec5f4'], // 1, 2, 3 steps below normal
+  cool: ['#2f6aa8', '#5598e7', '#9ec5f4'], // 1, 2, 3 steps from the midpoint
   mid:  '#2c3a47',
-  warm: ['#bd3636', '#e2756f', '#f5b1a6'], // 1, 2, 3 steps above normal
+  warm: ['#bd3636', '#e2756f', '#f5b1a6'], // 1, 2, 3 steps from the midpoint
+}
+
+/* Red reads as hot for temperature but as dry for rain, so the arms swap:
+     temperature   below = blue (cooler)   above = red (warmer)
+     rainfall      below = red (drier)     above = blue (wetter)
+   Maps, legends and the 3D terrain all get their arms from here. */
+function divergingFor(variable) {
+  return variable === 'rainfall'
+    ? { below: DIVERGING.warm, above: DIVERGING.cool }
+    : { below: DIVERGING.cool, above: DIVERGING.warm }
 }
 
 /* Cells outside the Karnataka polygon recede into the map well; the state
@@ -193,7 +204,8 @@ export function cellColor(value, variable, mode, inRegion = true) {
 export function differenceColor(value, variable) {
   const step = DIFFERENCE_BREAKS[variable].filter((edge) => Math.abs(value) >= edge).length
   if (step === 0) return DIVERGING.mid
-  return (value > 0 ? DIVERGING.warm : DIVERGING.cool)[step - 1]
+  const { below, above } = divergingFor(variable)
+  return (value > 0 ? above : below)[step - 1]
 }
 
 /** Diverging colour for a departure-from-normal value. */
@@ -204,7 +216,8 @@ export function anomalyColor(value, variable) {
   if (Math.abs(value) <= deadzone) return DIVERGING.mid
 
   const t = clamp01((Math.abs(value) - deadzone) / (bound - deadzone))
-  const arm = value > 0 ? DIVERGING.warm : DIVERGING.cool
+  const { below, above } = divergingFor(variable)
+  const arm = value > 0 ? above : below
   const i = Math.min(arm.length - 1, Math.floor(t * arm.length))
   return arm[i]
 }
@@ -221,7 +234,8 @@ function steppedGradient(colors) {
 
 export function legendGradient(variable, mode) {
   if (mode === 'anomaly' || mode === 'difference') {
-    return steppedGradient([...DIVERGING.cool].reverse().concat(DIVERGING.mid, DIVERGING.warm))
+    const { below, above } = divergingFor(variable)
+    return steppedGradient([...below].reverse().concat(DIVERGING.mid, above))
   }
   if (mode === 'error') return steppedGradient(RAMP_ERROR)
   return steppedGradient(rampFor(variable))

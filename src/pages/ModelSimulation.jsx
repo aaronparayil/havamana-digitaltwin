@@ -1046,8 +1046,8 @@ export function ModelSimulation() {
             <InfoTip>
               <strong>Future forecast</strong>: what the model predicts.{' '}
               <strong>15-yr normal</strong>: the average for these dates, 2010–2025.{' '}
-              <strong>State anomaly</strong>: forecast minus normal. Warm colours mean hotter or wetter
-              than usual, cool colours cooler or drier.
+              <strong>State anomaly</strong>: forecast minus normal. For temperature, red is
+              hotter than usual and blue is cooler. For rainfall, red is drier and blue is wetter.
             </InfoTip>
           </span>
           <div className="pill-group">
