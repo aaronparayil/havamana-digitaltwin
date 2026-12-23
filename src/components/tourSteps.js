@@ -91,8 +91,8 @@ export const TOUR_STEPS = [
   },
   {
     target: '[data-tour="nav-whatif"]',
-    title: 'Coming next: What-If',
-    body: 'Phase 2 lets you change the inputs, such as a weaker monsoon or a hotter May, and watch the twin respond.',
+    title: 'Try it yourself: What-If',
+    body: 'Change the recorded rain or temperature the model reads, and see how its 14-day forecast responds.',
   },
   {
     target: '[data-tour="tour-btn"]',

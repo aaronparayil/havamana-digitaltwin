@@ -1,93 +1,373 @@
-import { Link } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
-  SlidersHorizontal, Satellite, Map as MapIcon, Sprout, BellRing, ArrowRight, CheckCircle2,
+  AlertCircle, CloudRain, Info, Play, RefreshCw, RotateCcw, Thermometer,
 } from 'lucide-react'
-import './ComingSoon.css'
+import { Line } from 'react-chartjs-2'
+import {
+  Chart as ChartJS, CategoryScale, LinearScale, PointElement,
+  LineElement, Tooltip as ChartTooltip, Legend, Filler,
+} from 'chart.js'
+import { DatePicker } from '../components/DatePicker'
+import { KarnatakaMap, MapLegend } from '../components/KarnatakaMap'
+import { CITIES, VAR_NAME, VAR_UNIT } from '../components/karnatakaGrid'
+import { API_BASE } from '../hooks/useApiHealth'
+import { chartOptions, lineSeries } from '../styles/chartTheme'
+import { SERIES, seriesFor } from '../styles/dataColors'
+import './ModelSimulation.css'
+import './Scenarios.css'
 
-/* Phase 2 lives here. Nothing on this page is a working feature, and it says
-   so: every card is a roadmap item, and the only live links point back to
-   what Phase 1 actually ships. */
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, ChartTooltip, Legend, Filler)
 
-const SHIPPED = [
-  { label: 'Live India conditions on a 3D globe', to: '/' },
-  { label: 'ConvLSTM2D 14-day forecast for Karnataka', to: '/model-test' },
-  { label: 'Replay & verify against recorded IMD data', to: '/model-test' },
-  { label: 'Benchmark against three baseline forecasters', to: '/comparisons' },
+const DEFAULTS = { startDate: '2024-07-01', rainPct: 0, tempC: 0 }
+const REQUEST_TIMEOUT_MS = 30000
+
+const VARIABLES = [
+  { key: 'rainfall', label: 'Rainfall (mm)', icon: CloudRain },
+  { key: 'tmax', label: 'Max Temp (°C)', icon: Thermometer },
+  { key: 'tmin', label: 'Min Temp (°C)', icon: Thermometer },
 ]
 
-const ROADMAP = [
-  {
-    icon: SlidersHorizontal,
-    title: 'What-If scenario simulator',
-    body: 'Push rainfall or temperature up or down, say a 20% weaker monsoon or a 2 °C hotter May, and watch the twin carry the change across the grid for 14 days.',
-    tag: 'Headline feature',
-  },
-  {
-    icon: Sprout,
-    title: 'Sector impact layers',
-    body: 'Turn forecasts into consequences for agriculture, water reservoirs and urban heat, so planners see what a scenario means on the ground.',
-  },
-  {
-    icon: Satellite,
-    title: 'INSAT satellite fusion',
-    body: 'Blend ISRO INSAT products with the IMD gauge grids to sharpen rainfall where stations are sparse.',
-  },
-  {
-    icon: MapIcon,
-    title: 'All-India scale',
-    body: 'Extend the Karnataka pilot to the national grid, one state domain at a time.',
-  },
-  {
-    icon: BellRing,
-    title: 'Early-warning alerts',
-    body: 'Flag heatwave and heavy-rain thresholds before they happen, district by district.',
-  },
+// The original and changed maps share the 'forecast' colour scale, so the same
+// colour means the same value in both. The difference scale is centred on 0.
+const MAPS = [
+  { grid: 'original_grid', title: 'Original', sub: 'Recorded inputs', mode: 'forecast' },
+  { grid: 'changed_grid', title: 'Changed', sub: 'Your inputs', mode: 'forecast' },
+  { grid: 'difference_grid', title: 'Difference', sub: 'Changed minus original', mode: 'difference' },
 ]
+
+/** "+1.98", "−0.55" or "0.00": the sign is always visible, and never "−0.00". */
+function signed(value, digits = 2) {
+  const text = Math.abs(value).toFixed(digits)
+  if (Number(text) === 0) return text
+  return `${value > 0 ? '+' : '−'}${text}`
+}
+
+function prettyDate(iso) {
+  return new Date(`${iso}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+}
+
+const sameInputs = (a, b) =>
+  a.startDate === b.startDate && a.rainPct === b.rainPct && a.tempC === b.tempC
+
+/** Runs the model on the original and changed inputs. Throws an Error fit to show the user. */
+async function requestWhatIf(inputs, signal) {
+  let res
+  try {
+    res = await fetch(`${API_BASE}/api/what-if`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        start_date: inputs.startDate,
+        rainfall_change_pct: inputs.rainPct,
+        temperature_change_c: inputs.tempC,
+      }),
+      signal,
+    })
+  } catch (err) {
+    if (err.name === 'AbortError') throw err
+    if (err.name === 'TimeoutError') throw new Error('The model took too long to answer. Please try again.')
+    throw new Error(
+      `The forecasting API at ${API_BASE} is not reachable. Start the backend, wait until the top bar says “Model active”, then press Run.`
+    )
+  }
+  const data = await res.json().catch(() => null)
+  if (!res.ok || !data) throw new Error(data?.error ?? `The API returned an error (${res.status}).`)
+  return data
+}
+
+function ChangeSlider({ id, label, value, display, min, max, step, onChange }) {
+  return (
+    <div className="whatif-slider">
+      <div className="whatif-slider-top">
+        <label className="control-label" htmlFor={id}>{label}</label>
+        <output htmlFor={id}>{display}</output>
+      </div>
+      <input
+        id={id}
+        type="range"
+        className="timeline-slider"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        aria-valuetext={display}
+        onChange={(e) => onChange(Number(e.target.value))}
+      />
+      <div className="timeline-ticks" aria-hidden="true">
+        <span>{signed(min, 0)}</span><span>0</span><span>{signed(max, 0)}</span>
+      </div>
+    </div>
+  )
+}
+
+/** Says plainly when a slider asked for more than the model has seen in training. */
+function CappingNote({ capping }) {
+  const capped = Object.entries(capping).filter(([, c]) => c.capped_count > 0)
+  if (capped.length === 0) return null
+  return (
+    <div className="demo-banner" role="status">
+      <AlertCircle size={16} />
+      <div>
+        <strong>Some input values were capped.</strong>{' '}
+        The change would have pushed them outside the range the model was trained on (2010–2020):{' '}
+        {capped.map(([variable, c]) => (
+          `${VAR_NAME[variable]} ${c.capped_count.toLocaleString('en-IN')} of ${c.total_values.toLocaleString('en-IN')} values ` +
+          `(${c.capped_percent}%), limits ${c.limit_min} to ${c.limit_max} ${VAR_UNIT[variable]}`
+        )).join('; ')}.
+      </div>
+    </div>
+  )
+}
 
 export function Scenarios() {
+  const [inputs, setInputs] = useState(DEFAULTS)
+  // `result` keeps the inputs it was made from, so the page can tell when the
+  // sliders have moved on and the maps are out of date.
+  const [result, setResult] = useState(null) // { data, inputs }
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
+
+  const [variable, setVariable] = useState('rainfall')
+  const [leadDay, setLeadDay] = useState(1)
+  const [city, setCity] = useState('Bengaluru (Pilot)')
+  const [hovered, setHovered] = useState(null)
+
+  const requestRef = useRef(null)
+
+  const run = useCallback(async (runInputs) => {
+    requestRef.current?.abort() // only the newest request may update the page
+    const controller = new AbortController()
+    requestRef.current = controller
+    setLoading(true)
+    setError(null)
+    try {
+      const data = await requestWhatIf(
+        runInputs,
+        AbortSignal.any([controller.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
+      )
+      if (controller.signal.aborted) return
+      setResult({ data, inputs: runInputs })
+    } catch (err) {
+      if (controller.signal.aborted) return
+      // No stand-in data on this page: without an answer from the model, show none.
+      setResult(null)
+      setError(err.message)
+    }
+    setLoading(false)
+  }, [])
+
+  // Start with the unchanged forecast on screen.
+  useEffect(() => {
+    run(DEFAULTS)
+    return () => requestRef.current?.abort()
+  }, [run])
+
+  const update = (patch) => setInputs((prev) => ({ ...prev, ...patch }))
+
+  const reset = () => {
+    setInputs(DEFAULTS)
+    setVariable('rainfall')
+    setLeadDay(1)
+    setCity('Bengaluru (Pilot)')
+    run(DEFAULTS)
+  }
+
+  const data = result?.data
+  const day = data?.days[leadDay - 1]
+  const outOfDate = result && !loading && !sameInputs(result.inputs, inputs)
+  const unit = VAR_UNIT[variable]
+  const perDay = variable === 'rainfall' ? 'mm/day' : '°C'
+
+  const series = data?.city_timeseries[city]
+  const chartData = series && {
+    labels: series.dates.map((d) => `${d.slice(5, 7)}/${d.slice(8, 10)}`),
+    datasets: [
+      lineSeries('Original', series[`original_${variable}`], seriesFor('ConvLSTM2D')),
+      // Dashed and drawn on top (order -1), so both lines show even when they are equal.
+      { ...lineSeries('Changed', series[`changed_${variable}`], SERIES[4], { dashed: true }), order: -1 },
+    ],
+  }
+
   return (
-    <div className="content-wrap soon-wrap">
-      <section className="soon-hero">
-        <span className="soon-pill"><i /> Coming soon · Phase 2</span>
-        <h1>The What-If simulator</h1>
-        <p>
-          Phase 1 built a digital twin that can see Karnataka&rsquo;s climate and forecast it.
-          Phase 2 lets you <em>change</em> it: adjust the inputs, run the twin forward, and
-          compare the outcome against the forecast.
-        </p>
-        <div className="soon-actions">
-          <Link to="/model-test" className="soon-cta" viewTransition>
-            Try the live forecast <ArrowRight size={15} />
-          </Link>
-          <Link to="/comparisons" className="soon-link" viewTransition>See model accuracy</Link>
+    <div className="sim-wrap">
+      <section className="sim-header">
+        <div>
+          <h1 className="sim-title">What-If simulator</h1>
+          <p className="sim-subtitle">
+            Change the 30 days of weather the model reads, then compare its 14-day forecast
+            with the original one.
+          </p>
         </div>
       </section>
 
-      <section className="soon-grid" aria-label="Phase 2 roadmap">
-        {ROADMAP.map(({ icon: Icon, title, body, tag }) => (
-          <article key={title} className={`soon-card ${tag ? 'is-featured' : ''}`}>
-            <div className="soon-card-top">
-              <span className="soon-icon"><Icon size={18} /></span>
-              {tag && <span className="soon-tag">{tag}</span>}
-            </div>
-            <h2>{title}</h2>
-            <p>{body}</p>
-          </article>
-        ))}
+      <div className="context-note whatif-note">
+        <Info size={14} />
+        Shows how the model responds to changed inputs. It is not a climate change prediction.
+      </div>
+
+      <section className="sim-controls-bar whatif-controls" aria-label="What-If inputs">
+        <div className="whatif-date">
+          <span className="control-label">Forecast start date</span>
+          <DatePicker
+            value={inputs.startDate}
+            minDate="2010-01-31"
+            onChange={(startDate) => update({ startDate })}
+          />
+        </div>
+        <ChangeSlider
+          id="whatif-rain" label="Rainfall change" display={`${signed(inputs.rainPct, 0)}%`}
+          min={-50} max={50} step={5} value={inputs.rainPct}
+          onChange={(rainPct) => update({ rainPct })}
+        />
+        <ChangeSlider
+          id="whatif-temp" label="Temperature change" display={`${signed(inputs.tempC, 1)} °C`}
+          min={-3} max={3} step={0.5} value={inputs.tempC}
+          onChange={(tempC) => update({ tempC })}
+        />
+        <div className="whatif-actions">
+          <button className="preset-btn active" onClick={() => run(inputs)} disabled={loading}>
+            {loading ? <RefreshCw size={14} className="spin" /> : <Play size={14} />}
+            {loading ? 'Running…' : 'Run'}
+          </button>
+          <button className="preset-btn" onClick={reset}>
+            <RotateCcw size={14} /> Reset
+          </button>
+        </div>
       </section>
 
-      <section className="soon-shipped">
-        <span className="section-kicker">Already live in Phase 1</span>
-        <ul>
-          {SHIPPED.map((s) => (
-            <li key={s.label}>
-              <Link to={s.to} viewTransition>
-                <CheckCircle2 size={15} /> {s.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {error && (
+        <div className="demo-banner" role="alert">
+          <AlertCircle size={16} />
+          <div><strong>No forecast to show.</strong> {error}</div>
+        </div>
+      )}
+
+      {!data && loading && (
+        <div className="whatif-loading" role="status">
+          <RefreshCw size={16} className="spin" /> Running the model on both sets of inputs…
+        </div>
+      )}
+
+      {data && (
+        <>
+          {outOfDate && (
+            <div className="whatif-stale" role="status">
+              You changed the inputs. Press <strong>Run</strong> to update the maps below.
+            </div>
+          )}
+          <CappingNote capping={data.capping} />
+
+          <section className="metrics-row whatif-averages" aria-label="Average change">
+            {VARIABLES.map(({ key }) => (
+              <div className="model-metric-card" key={key}>
+                <span className="metric-badge">{VAR_NAME[key]} · average change</span>
+                <div className="metric-val-row">
+                  <strong>{signed(data.mean_difference[key].all_days)} {VAR_UNIT[key]}</strong>
+                  <span>{key === 'rainfall' ? 'per day' : ''}</span>
+                </div>
+                <p className="metric-subtext">Karnataka, all 14 days</p>
+              </div>
+            ))}
+          </section>
+
+          <section className="sim-controls-bar">
+            <div className="control-group">
+              <span className="control-label">Variable:</span>
+              <div className="pill-group">
+                {VARIABLES.map(({ key, label, icon: Icon }) => (
+                  <button
+                    key={key}
+                    className={`pill-btn ${variable === key ? 'active' : ''}`}
+                    aria-pressed={variable === key}
+                    onClick={() => setVariable(key)}
+                  >
+                    <Icon size={14} /> {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="whatif-day">
+              <label className="control-label" htmlFor="whatif-day">
+                Day +{leadDay} of 14 · {prettyDate(day.date)}
+              </label>
+              <input
+                id="whatif-day" type="range" className="timeline-slider" min={1} max={14}
+                value={leadDay} onChange={(e) => setLeadDay(Number(e.target.value))}
+              />
+            </div>
+          </section>
+
+          <section className="whatif-maps">
+            {MAPS.map(({ grid, title, sub, mode }) => {
+              const value = hovered && day[grid][variable][hovered.y][hovered.x]
+              return (
+                <div className="map-card" key={grid} data-map={grid}>
+                  <div className="map-card-header">
+                    <div>
+                      <span className="section-kicker">{sub}</span>
+                      <h2 className="card-title">{title}</h2>
+                    </div>
+                    <span className="card-meta">{VAR_NAME[variable]}, {perDay}</span>
+                  </div>
+                  <div className="map-canvas-container">
+                    {loading && (
+                      <div className="map-loading is-refresh"><RefreshCw size={16} className="spin" /> Running…</div>
+                    )}
+                    <KarnatakaMap
+                      grid={day[grid][variable]}
+                      variable={variable}
+                      mode={mode}
+                      hovered={hovered}
+                      onHover={(x, y) => setHovered({ x, y })}
+                      onLeave={() => setHovered(null)}
+                      selectedCity={city}
+                      onSelectCity={setCity}
+                    />
+                    {hovered && (
+                      <div className="pixel-hover-info">
+                        <strong>{mode === 'difference' ? signed(value) : value.toFixed(2)} {unit}</strong>
+                      </div>
+                    )}
+                  </div>
+                  <MapLegend variable={variable} mode={mode} />
+                </div>
+              )
+            })}
+          </section>
+
+          <section className="chart-card whatif-chart">
+            <div className="card-row">
+              <div>
+                <span className="section-kicker">Selected city</span>
+                <h2 className="card-title">Original vs. changed forecast</h2>
+              </div>
+              <select
+                className="city-select" aria-label="City" value={city}
+                onChange={(e) => setCity(e.target.value)}
+              >
+                {CITIES.map((c) => (
+                  <option key={c.name} value={c.name}>{c.name} ({c.region})</option>
+                ))}
+              </select>
+            </div>
+            <div className="chart-area">
+              <Line
+                data={chartData}
+                options={chartOptions({
+                  yTitle: variable === 'rainfall' ? 'Rainfall (mm/day)' : 'Temperature (°C)',
+                  beginAtZero: variable === 'rainfall',
+                })}
+              />
+            </div>
+            <div className="context-note">
+              <strong>Input days used:</strong> {prettyDate(data.input_window.start)} to {prettyDate(data.input_window.end)}.{' '}
+              {data.input_window.is_recorded_period
+                ? 'The changes apply only inside Karnataka.'
+                : 'The IMD record ends before this start date, so the latest recorded days from the same time of year are used instead.'}
+            </div>
+          </section>
+        </>
+      )}
     </div>
   )
 }

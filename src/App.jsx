@@ -15,7 +15,7 @@ const TITLES = {
   '/': 'Live conditions',
   '/model-test': 'Karnataka forecast',
   '/comparisons': 'Model accuracy',
-  '/scenarios': 'What-If (coming soon)',
+  '/scenarios': 'What-If simulator',
 }
 
 function App() {

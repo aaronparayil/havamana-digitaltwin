@@ -130,6 +130,17 @@ export const ANOMALY_BOUND = {
   tmin: 4,
 }
 
+/* What-If difference (changed minus original forecast), centred on 0. These
+   changes are much smaller than anomalies: on ANOMALY_BOUND a typical one would
+   fall in the "nothing" band and the map would look blank. The edges are the
+   same distance either side of 0. The temperature edges sit between whole
+   degrees, so a +2 slider fills one colour instead of flickering across an edge. */
+export const DIFFERENCE_BREAKS = {
+  rainfall: [0.1, 1, 3],
+  tmax: [0.25, 1.25, 2.25],
+  tmin: [0.25, 1.25, 2.25],
+}
+
 export const ERROR_MAX = { rainfall: 20, tmax: 5, tmin: 5 }
 
 /* --------------------------------------------------------------- helpers -- */
@@ -155,7 +166,7 @@ export function rampFor(variable) {
  *
  * @param {number|null} value   physical value (mm/day or degC)
  * @param {string} variable     'rainfall' | 'tmax' | 'tmin'
- * @param {string} mode         'forecast' | 'climatology' | 'anomaly' | 'error'
+ * @param {string} mode         'forecast' | 'climatology' | 'anomaly' | 'error' | 'difference'
  * @param {boolean} inRegion    false for cells outside Karnataka
  */
 export function cellColor(value, variable, mode, inRegion = true) {
@@ -164,6 +175,7 @@ export function cellColor(value, variable, mode, inRegion = true) {
   const v = (value === null || value === undefined || Number.isNaN(value)) ? 0 : value
 
   if (mode === 'anomaly') return anomalyColor(v, variable)
+  if (mode === 'difference') return differenceColor(v, variable)
   if (mode === 'error') {
     const max = ERROR_MAX[variable] ?? 5
     return stepOf(RAMP_ERROR, Math.abs(v) / max)
@@ -175,6 +187,13 @@ export function cellColor(value, variable, mode, inRegion = true) {
 
   const d = DOMAINS[variable] ?? DOMAINS.rainfall
   return stepOf(rampFor(variable), (v - d.min) / (d.max - d.min))
+}
+
+/** Diverging colour for a What-If difference; neutral when there is no real change. */
+export function differenceColor(value, variable) {
+  const step = DIFFERENCE_BREAKS[variable].filter((edge) => Math.abs(value) >= edge).length
+  if (step === 0) return DIVERGING.mid
+  return (value > 0 ? DIVERGING.warm : DIVERGING.cool)[step - 1]
 }
 
 /** Diverging colour for a departure-from-normal value. */
@@ -201,7 +220,7 @@ function steppedGradient(colors) {
 }
 
 export function legendGradient(variable, mode) {
-  if (mode === 'anomaly') {
+  if (mode === 'anomaly' || mode === 'difference') {
     return steppedGradient([...DIVERGING.cool].reverse().concat(DIVERGING.mid, DIVERGING.warm))
   }
   if (mode === 'error') return steppedGradient(RAMP_ERROR)
@@ -214,6 +233,9 @@ export function legendBounds(variable, mode) {
     const b = ANOMALY_BOUND[variable] ?? 4
     const u = variable === 'rainfall' ? 'mm' : '°C'
     return { low: `−${b}${u}`, high: `+${b}${u}`, mid: 'normal' }
+  }
+  if (mode === 'difference') {
+    return variable === 'rainfall' ? { low: 'drier', high: 'wetter' } : { low: 'cooler', high: 'warmer' }
   }
   if (mode === 'error') {
     const m = ERROR_MAX[variable] ?? 5
@@ -229,6 +251,10 @@ export function legendBounds(variable, mode) {
  *  colour rather than only compare two ends of a gradient. */
 export function legendTicks(variable, mode) {
   if (mode === 'anomaly' || mode === 'error') return null
+  if (mode === 'difference') {
+    const edges = DIFFERENCE_BREAKS[variable]
+    return [...[...edges].reverse().map((e) => `−${e}`), ...edges.map((e) => `+${e}`)]
+  }
   if (variable === 'rainfall') return RAIN_BREAK_LABELS
   const d = DOMAINS[variable] ?? DOMAINS.rainfall
   const n = RAMP_TEMP.length

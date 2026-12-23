@@ -31,9 +31,9 @@ const DESTINATIONS = [
   },
   {
     id: 'scenarios',
-    title: 'What-If simulator (coming soon)',
-    category: 'Roadmap',
-    keywords: 'what-if scenario simulator phase 2 roadmap insat alerts coming soon',
+    title: 'What-If simulator',
+    category: 'What-If',
+    keywords: 'what-if whatif scenario simulator change rainfall temperature inputs slider difference compare',
     to: '/scenarios',
   },
 ]

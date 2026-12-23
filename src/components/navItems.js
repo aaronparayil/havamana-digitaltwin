@@ -10,6 +10,5 @@ export const NAV = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/model-test', label: 'Model', icon: Activity },
   { to: '/comparisons', label: 'Comparisons', icon: BarChart3 },
-  // Phase 2. The page is a roadmap, and the nav says so before you click.
-  { to: '/scenarios', label: 'What-If', icon: SlidersHorizontal, soon: true },
+  { to: '/scenarios', label: 'What-If', icon: SlidersHorizontal },
 ]

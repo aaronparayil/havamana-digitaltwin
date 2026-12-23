@@ -4,15 +4,17 @@ An AI-powered digital twin of Karnataka's climate. A ConvLSTM2D model trained on
 of IMD gridded observations (2010–2025) takes the last 30 days of rainfall, maximum and
 minimum temperature on a 32×32 grid (~22 km cells) and forecasts the next 14 days.
 
-Phase 1 ships three things:
+The app has four pages:
 
 | Page | What it shows |
 | --- | --- |
 | **Overview** | Live wind, temperature and air quality for 20 Indian cities on an interactive 3D globe (Open-Meteo, not this model's output) |
 | **Model** | The Karnataka digital twin: 14-day forecasts as a 2D grid or 3D terrain, plus **Replay & verify**, which re-runs the model on past dates and scores it against what IMD actually recorded |
+| **What-If** | Change the rainfall or temperature in the model's 30 input days and compare the original forecast, the changed forecast and the difference |
 | **Comparisons** | Benchmark on the held-out 2023–2025 test split (1,083 forecasts) against persistence, climatology and linear-trend baselines |
 
-**What-If** (the scenario simulator) is Phase 2 and is marked *Coming soon* in the app.
+What-If shows how the model responds to changed inputs. It is not a climate change prediction.
+See [docs/what-if-validation.md](docs/what-if-validation.md) for the check on the real model.
 
 ## Run locally
 
@@ -46,6 +48,9 @@ Other commands:
 npm run build                  # production build of the frontend
 npm run lint
 python backend/evaluate.py     # recompute benchmark metrics and figures
+
+pip install -r backend/requirements-dev.txt   # once, adds pytest
+python -m pytest backend/tests                # API and What-If tests, no dataset needed
 ```
 
 ## Demo walkthrough (about 5 minutes)
@@ -63,7 +68,8 @@ python backend/evaluate.py     # recompute benchmark metrics and figures
 4. **Comparisons.** The honest scorecard. Temperature is the model's strength: best
    Tmin overall, and best of four models for Tmax on days 2–5 and Tmin on days 2–7.
    Rainfall is the open problem, and that sets up Phase 2.
-5. **What-If.** The Phase 2 roadmap.
+5. **What-If.** Keep 1 July 2024, set rainfall to −20% and press **Run**. The average rainfall
+   forecast drops by about 0.55 mm/day (6%). Reset, then try temperature +2 °C.
 
 Presenter tips:
 
@@ -94,11 +100,21 @@ Presenter tips:
   the loader rebuilds the architecture and loads the weights only. This was verified to
   reproduce the published test metrics exactly.
 
+## Future work
+
+- **Sector impact layers:** what a forecast means for farming, reservoirs and urban heat.
+- **INSAT satellite data:** combine ISRO satellite products with the IMD grids to improve
+  rainfall where weather stations are sparse.
+- **All-India scale:** extend the Karnataka pilot to other states.
+- **Early-warning alerts:** flag heatwaves and heavy rain by district.
+
 ## Project layout
 
 ```
 backend/
-  api/app.py            Flask API: /api/health, /api/forecast/date, /api/forecast/future, /api/metrics
+  api/app.py            Flask API: /api/health, /api/forecast/date, /api/forecast/future, /api/what-if, /api/metrics
+  what_if.py            What-If calculation: changes the input window and compares forecasts
+  tests/                pytest suite on small synthetic data
   models/               ConvLSTM2D architecture + loader, baseline forecasters
   data_pipeline/        IMD readers, regridding, normalisation, sequence building
   evaluation/           metrics and figure generation

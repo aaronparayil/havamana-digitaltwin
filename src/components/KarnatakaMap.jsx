@@ -88,7 +88,7 @@ export function MapLegend({ variable, mode }) {
           aria-label={`Colour scale from ${bounds.low} to ${bounds.high}`}
         />
         {ticks && (
-          <div className="legend-ticks">
+          <div className={mode === 'difference' ? 'legend-ticks is-edges' : 'legend-ticks'}>
             {ticks.map((t) => <span key={t}>{t}</span>)}
           </div>
         )}

@@ -1,0 +1,153 @@
+/* What-If page: layout only. Cards, buttons, sliders, legends and banners are
+   shared with the Model page and styled in ModelSimulation.css. */
+
+.whatif-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-5);
+}
+
+.whatif-note svg {
+  flex: 0 0 auto;
+  color: var(--accent);
+}
+
+.whatif-controls {
+  align-items: flex-end;
+  gap: var(--space-5);
+}
+
+.whatif-date {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.whatif-slider {
+  flex: 1 1 220px;
+}
+
+.whatif-slider-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: var(--space-2);
+}
+
+.whatif-slider output {
+  font: 600 14px/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.whatif-actions {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.whatif-actions .preset-btn {
+  padding: 9px var(--space-4);
+}
+
+.whatif-actions .preset-btn:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.whatif-loading,
+.whatif-stale {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-secondary);
+  font: 400 13px/1.5 var(--font-sans);
+}
+
+.whatif-loading {
+  justify-content: center;
+  min-height: 320px;
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.whatif-stale {
+  display: block;
+  margin-bottom: var(--space-4);
+}
+
+.whatif-stale strong {
+  color: var(--accent);
+}
+
+.whatif-averages {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.whatif-day {
+  flex: 1 1 260px;
+  max-width: 480px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.whatif-maps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+
+.whatif-maps .map-canvas-container {
+  height: 380px;
+}
+
+/* The maps are narrower here than on the Model page. */
+.whatif-maps .city-pin-label {
+  font-size: 1.2px;
+}
+
+.whatif-chart {
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+/* Tick labels name the EDGES between the 7 colours, so they sit on the joins. */
+.legend-ticks.is-edges {
+  padding: 0 7.14%;
+}
+
+.legend-ticks.is-edges span {
+  flex: 1 1 0;
+  text-align: center;
+}
+
+@media (max-width: 1000px) {
+  .whatif-maps {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .whatif-averages {
+    grid-template-columns: 1fr;
+  }
+
+  .whatif-controls {
+    align-items: stretch;
+  }
+
+  .whatif-controls .whatif-slider,
+  .whatif-day {
+    flex: 0 0 auto;
+    max-width: none;
+  }
+}
+
+/* The Model page hides middle tick labels on phones; these sliders have only three. */
+.whatif-slider .timeline-ticks > span:nth-child(2):not(:first-child):not(:last-child) {
+  display: inline;
+  visibility: visible;
+}

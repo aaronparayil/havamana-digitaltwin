@@ -104,19 +104,6 @@ html:not(.has-vt) .main-content > * {
   transform: translateY(-2px);
 }
 
-.soon-card {
-  transition: transform 200ms var(--ease-out-soft), border-color 200ms var(--ease-out-soft);
-}
-
-.soon-card:hover {
-  transform: translateY(-3px);
-  border-color: var(--line-strong);
-}
-
-.soon-card.is-featured:hover {
-  border-color: var(--accent);
-}
-
 /* ------------------------------------------------------- reduced motion */
 
 @media (prefers-reduced-motion: reduce) {
@@ -134,8 +121,7 @@ html:not(.has-vt) .main-content > * {
     animation: none;
   }
 
-  .replay-card:hover,
-  .soon-card:hover {
+  .replay-card:hover {
     transform: none;
   }
 }
