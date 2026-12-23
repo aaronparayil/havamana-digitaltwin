@@ -10,7 +10,9 @@ import {
   LineElement, Title, Tooltip as ChartTooltip, Legend, Filler
 } from 'chart.js'
 import { DatePicker } from '../components/DatePicker'
-import { cellColor, legendGradient, legendBounds, legendTicks, seriesFor } from '../styles/dataColors'
+import { KarnatakaMap, MapLegend } from '../components/KarnatakaMap'
+import { CITIES, KARNATAKA_LAND_MASK, VAR_NAME, VAR_UNIT } from '../components/karnatakaGrid'
+import { seriesFor } from '../styles/dataColors'
 import { chartOptions, lineSeries } from '../styles/chartTheme'
 import { API_BASE } from '../hooks/useApiHealth'
 import { ModelExplainer } from '../components/ModelExplainer'
@@ -58,57 +60,6 @@ const FEATURED_REPLAYS = [
     title: 'Peak of the 2024 monsoon',
     blurb: 'A second monsoon surge a year later, to show the first was not a one-off.',
   },
-]
-
-const VAR_UNIT = { rainfall: 'mm', tmax: '°C', tmin: '°C' }
-const VAR_NAME = { rainfall: 'Rainfall', tmax: 'Max temp', tmin: 'Min temp' }
-
-// High-Resolution 32x32 Karnataka State Land Mask (Lat 11.5°N - 18.5°N, Lon 74.0°E - 78.6°E)
-// Row 0 is South (11.5°N), Row 31 is North (18.5°N)
-const KARNATAKA_LAND_MASK = [
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0],
-  [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-]
-
-// Key Karnataka Regional Centers
-const CITIES = [
-  { name: 'Bengaluru (Pilot)', y: 7, x: 24, region: 'South Interior Plateau' },
-  { name: 'Mysuru', y: 4, x: 18, region: 'South Interior Valley' },
-  { name: 'Mangaluru', y: 6, x: 6, region: 'Coastal Karnataka' },
-  { name: 'Shivamogga', y: 11, x: 11, region: 'Malnad Western Ghats' },
-  { name: 'Hubballi-Dharwad', y: 17, x: 8, region: 'Central Transition' },
-  { name: 'Belagavi', y: 19, x: 3, region: 'North Western Border' },
-  { name: 'Kalaburagi', y: 26, x: 19, region: 'North Interior Semi-Arid' }
 ]
 
 /* ---------------------------------------------------------------- benchmark
@@ -172,63 +123,6 @@ function getTodayISO() {
   const mm = String(d.getMonth() + 1).padStart(2, '0')
   const dd = String(d.getDate()).padStart(2, '0')
   return `${yyyy}-${mm}-${dd}`
-}
-
-/** City dots with short labels, drawn in grid units on the 32x32 raster. */
-function CityMarkers({ selected, onSelect }) {
-  return CITIES.map((city) => {
-    const cx = city.x + 0.5
-    const cy = 31 - city.y + 0.5
-    const short = city.name.replace(' (Pilot)', '')
-    // Labels sit left of dots near the eastern edge so they stay inside the state.
-    const anchorEnd = city.x > 20
-    return (
-      <g
-        key={city.name}
-        className={`city-marker ${selected === city.name ? 'is-selected' : ''}`}
-        onClick={() => onSelect?.(city.name)}
-        role="button"
-        aria-label={`Show ${short} in the chart`}
-      >
-        <title>{`${short}: click to chart`}</title>
-        <circle cx={cx} cy={cy} r="1.3" className="city-hit" />
-        <circle cx={cx} cy={cy} r="0.42" className="city-pin" />
-        <text
-          x={anchorEnd ? cx - 0.8 : cx + 0.8}
-          y={cy + 0.35}
-          textAnchor={anchorEnd ? 'end' : 'start'}
-          className="city-pin-label"
-        >
-          {short}
-        </text>
-      </g>
-    )
-  })
-}
-
-/** Colour key for a raster; bounds and gradient come from dataColors.js. */
-function MapLegend({ variable, mode }) {
-  const bounds = legendBounds(variable, mode)
-  const ticks = legendTicks(variable, mode)
-  return (
-    <div className="legend-bar-wrap">
-      <span className="legend-end">{bounds.low}</span>
-      <div className="legend-scale">
-        <div
-          className="legend-gradient"
-          style={{ background: legendGradient(variable, mode) }}
-          role="img"
-          aria-label={`Colour scale from ${bounds.low} to ${bounds.high}`}
-        />
-        {ticks && (
-          <div className="legend-ticks">
-            {ticks.map((t) => <span key={t}>{t}</span>)}
-          </div>
-        )}
-      </div>
-      <span className="legend-end">{bounds.high}</span>
-    </div>
-  )
 }
 
 /** Forecast, recorded value and error for one hovered cell of a replay. */
@@ -645,12 +539,6 @@ export function ModelSimulation() {
     return currentDateDay.forecast_grid?.[activeVariable]
   }, [currentDateDay, dateViewMode, activeVariable])
 
-  // Colour scales come from styles/dataColors.js — a single validated source
-  // shared with the legend, so a swatch can never disagree with the map.
-  const getErrorColor = (val, isLand = true) => cellColor(val, activeVariable, 'error', isLand)
-
-  const getColor = (val, variable, mode, isLand = true) => cellColor(val, variable, mode, isLand)
-
   // Formats an ISO date string (YYYY-MM-DD) as "Sep 14, 2026"
   const formatPrettyDate = (isoStr) => {
     if (!isoStr) return ''
@@ -1049,32 +937,16 @@ export function ModelSimulation() {
                   </Suspense>
                 )}
                 {renderMode === '2d' && dateActiveGrid && (
-                  <svg viewBox="0 0 32 32" className="raster-grid-svg" preserveAspectRatio="none">
-                    {dateActiveGrid.map((row, y) =>
-                      row.map((val, x) => {
-                        const activeMask = KARNATAKA_LAND_MASK
-                        const isLand = Boolean(activeMask && activeMask[y] && activeMask[y][x] > 0.5)
-                        const svgY = 31 - y
-                        const isHovered = dateHover && dateHover.x === x && dateHover.y === y
-                        return (
-                          <rect
-                            key={`${x}-${y}`}
-                            x={x}
-                            y={svgY}
-                            width="1.05"
-                            height="1.05"
-                            fill={dateViewMode === 'error' ? getErrorColor(val, isLand) : getColor(val, activeVariable, 'forecast', isLand)}
-                            stroke={isHovered ? 'var(--accent)' : (isLand ? 'rgba(255, 255, 255, 0.12)' : 'none')}
-                            strokeWidth={isHovered ? 0.35 : (isLand ? 0.05 : 0)}
-                            onMouseEnter={() => setDateHover(isLand ? { x, y } : null)}
-                            onMouseLeave={() => setDateHover(null)}
-                            style={{ cursor: isLand ? 'crosshair' : 'default', transition: 'fill 0.15s ease' }}
-                          />
-                        )
-                      })
-                    )}
-                    <CityMarkers selected={selectedCity} onSelect={setSelectedCity} />
-                  </svg>
+                  <KarnatakaMap
+                    grid={dateActiveGrid}
+                    variable={activeVariable}
+                    mode={dateViewMode === 'error' ? 'error' : 'forecast'}
+                    hovered={dateHover}
+                    onHover={(x, y) => setDateHover({ x, y })}
+                    onLeave={() => setDateHover(null)}
+                    selectedCity={selectedCity}
+                    onSelectCity={setSelectedCity}
+                  />
                 )}
                 {renderMode === '2d' && dateHover && currentDateDay && (
                   <ReplayCellReadout day={currentDateDay} cell={dateHover} variable={activeVariable} />
@@ -1313,41 +1185,24 @@ export function ModelSimulation() {
             ) : (
               <>
             {activeGrid && (
-              <svg viewBox="0 0 32 32" className="raster-grid-svg" preserveAspectRatio="none">
-                {activeGrid.map((row, y) =>
-                  row.map((val, x) => {
-                    const activeMask = forecastData?.land_mask || KARNATAKA_LAND_MASK
-                    const isLand = Boolean(activeMask && activeMask[y] && activeMask[y][x] > 0.5)
-                    // SVG coordinates: y=0 is top, so invert y (31 - y)
-                    const svgY = 31 - y
-                    const isHovered = hoveredPixel && hoveredPixel.x === x && hoveredPixel.y === y && isLand
-                    return (
-                      <rect
-                        key={`${x}-${y}`}
-                        x={x}
-                        y={svgY}
-                        width="1.05"
-                        height="1.05"
-                        fill={getColor(val, activeVariable, viewMode, isLand)}
-                        stroke={isHovered ? 'var(--accent)' : (isLand ? 'rgba(255, 255, 255, 0.10)' : 'none')}
-                        strokeWidth={isHovered ? 0.35 : (isLand ? 0.05 : 0)}
-                        onMouseEnter={() => {
-                          if (!isLand) return
-                          const lat = (11.5 + (y / 31) * 7.0).toFixed(2)
-                          const lon = (74.0 + (x / 31) * 4.6).toFixed(2)
-                          const climVal = currentDayData?.climatology_grid?.[activeVariable]?.[y]?.[x]
-                          const anomVal = currentDayData?.anomaly_grid?.[activeVariable]?.[y]?.[x]
-                          setHoveredPixel({ x, y, lat, lon, val, climVal, anomVal, isLand })
-                        }}
-                        onMouseLeave={() => setHoveredPixel(null)}
-                        style={{ cursor: isLand ? 'crosshair' : 'default', transition: 'fill 0.15s ease' }}
-                      />
-                    )
-                  })
-                )}
-                {/* Overlay City Markers */}
-                <CityMarkers selected={selectedCity} onSelect={setSelectedCity} />
-              </svg>
+              <KarnatakaMap
+                grid={activeGrid}
+                variable={activeVariable}
+                mode={viewMode}
+                landMask={forecastData?.land_mask || KARNATAKA_LAND_MASK}
+                gridLineOpacity="0.10"
+                hovered={hoveredPixel}
+                onHover={(x, y, val) => {
+                  const lat = (11.5 + (y / 31) * 7.0).toFixed(2)
+                  const lon = (74.0 + (x / 31) * 4.6).toFixed(2)
+                  const climVal = currentDayData?.climatology_grid?.[activeVariable]?.[y]?.[x]
+                  const anomVal = currentDayData?.anomaly_grid?.[activeVariable]?.[y]?.[x]
+                  setHoveredPixel({ x, y, lat, lon, val, climVal, anomVal, isLand: true })
+                }}
+                onLeave={() => setHoveredPixel(null)}
+                selectedCity={selectedCity}
+                onSelectCity={setSelectedCity}
+              />
             )}
 
             {/* Hover Tooltip Info */}
@@ -1374,30 +1229,7 @@ export function ModelSimulation() {
           {/* Legend bounds and gradient both come from dataColors.js, so the
               swatch and its end labels always describe the scale the map
               actually painted. */}
-          <div className="legend-bar-wrap">
-            <span className="legend-end">{legendBounds(activeVariable, viewMode).low}</span>
-            <div className="legend-scale">
-              <div
-                className="legend-gradient"
-                style={{ background: legendGradient(activeVariable, viewMode) }}
-                role="img"
-                aria-label={`Colour scale from ${legendBounds(activeVariable, viewMode).low} to ${legendBounds(activeVariable, viewMode).high}`}
-              />
-              {legendTicks(activeVariable, viewMode) && (
-                <div className="legend-ticks">
-                  {legendTicks(activeVariable, viewMode).map((t) => (
-                    <span key={t}>{t}</span>
-                  ))}
-                </div>
-              )}
-              {viewMode === 'anomaly' && (
-                <div className="legend-ticks legend-ticks-diverging">
-                  <span>below</span><span>normal</span><span>above</span>
-                </div>
-              )}
-            </div>
-            <span className="legend-end">{legendBounds(activeVariable, viewMode).high}</span>
-          </div>
+          <MapLegend variable={activeVariable} mode={viewMode} />
         </div>
 
         {/* 14-Day City Line Chart */}
