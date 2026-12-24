@@ -13,6 +13,11 @@
   color: var(--accent);
 }
 
+.whatif-note .preset-btn {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
 .whatif-controls {
   align-items: flex-end;
   gap: var(--space-5);

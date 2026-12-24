@@ -9,12 +9,12 @@ import {
 } from 'chart.js'
 import { DatePicker } from '../components/DatePicker'
 import { KarnatakaMap, MapLegend } from '../components/KarnatakaMap'
-import { CITIES, VAR_NAME, VAR_UNIT } from '../components/karnatakaGrid'
+import { CITIES, KARNATAKA_LAND_MASK, VAR_NAME, VAR_UNIT } from '../components/karnatakaGrid'
 import { NoRainNote } from '../components/NoRainNote'
 import { longDate, shortDate } from '../formatDate'
 import { API_BASE } from '../hooks/useApiHealth'
 import { chartOptions, lineSeries } from '../styles/chartTheme'
-import { SERIES, seriesFor } from '../styles/dataColors'
+import { DIFFERENCE_BREAKS, SERIES, seriesFor } from '../styles/dataColors'
 import './ModelSimulation.css'
 import './Scenarios.css'
 
@@ -94,6 +94,50 @@ function ChangeSlider({ id, label, value, display, min, max, step, onChange }) {
       <div className="timeline-ticks" aria-hidden="true">
         <span>{signed(min, 0)}</span><span>0</span><span>{signed(max, 0)}</span>
       </div>
+    </div>
+  )
+}
+
+const LAND_CELLS = KARNATAKA_LAND_MASK.flat().filter(Boolean).length
+
+/** How many squares on this day's difference map have a colour. */
+const changedSquares = (day, variable) =>
+  day.difference_grid[variable].flat().filter((v) => Math.abs(v) >= DIFFERENCE_BREAKS[variable][0]).length
+
+// Under about 1% of the map (5 of 432 squares), the maps look the same at a glance.
+const FEW_SQUARES = Math.ceil(LAND_CELLS * 0.01)
+
+/**
+ * Explains a difference map that stays almost all grey although a slider was
+ * moved, and offers a variable that did change. The usual case is rainfall in a
+ * dry month.
+ */
+function NoChangeNote({ day, variable, onShow }) {
+  const changed = changedSquares(day, variable)
+  if (changed >= FEW_SQUARES) return null
+  const other = VARIABLES.find(({ key }) => key !== variable && changedSquares(day, key) >= FEW_SQUARES)
+  const meanRain = day.original_grid.rainfall.flat().reduce((sum, v) => sum + v, 0) / LAND_CELLS
+  const isDry = variable === 'rainfall' && meanRain < DIFFERENCE_BREAKS.rainfall[0]
+  const limit = `${DIFFERENCE_BREAKS[variable][0]} ${VAR_UNIT[variable]}`
+  return (
+    <div className="context-note whatif-note" role="status">
+      <Info size={14} />
+      <span>
+        <strong>
+          {isDry
+            ? 'The rainfall maps look the same because almost no rain is forecast on this day.'
+            : `These maps look the same because ${VAR_NAME[variable].toLowerCase()} barely changes on this day.`}
+        </strong>{' '}
+        {isDry && 'A percentage change to almost no rain is still almost none. '}
+        {changed === 0
+          ? `No square changes by ${limit} or more.`
+          : `Only ${changed} of ${LAND_CELLS} squares ${changed === 1 ? 'changes' : 'change'} by ${limit} or more.`}
+      </span>
+      {other && (
+        <button className="preset-btn active" onClick={() => onShow(other.key)}>
+          Show {VAR_NAME[other.key].toLowerCase()}
+        </button>
+      )}
     </div>
   )
 }
@@ -253,6 +297,15 @@ export function Scenarios() {
               You changed the inputs. Press <strong>Run</strong> to update the maps below.
             </div>
           )}
+          {!data.input_window.is_recorded_period && (
+            <div className="context-note whatif-note">
+              <Info size={14} />
+              <span>
+                <strong>Future date.</strong> The IMD record ends on 31 Dec 2025, so the model starts from the latest
+                recorded days for this time of year: {longDate(data.input_window.start)} to {longDate(data.input_window.end)}.
+              </span>
+            </div>
+          )}
           <CappingNote capping={data.capping} />
 
           <section className="metrics-row whatif-averages" aria-label="Average change">
@@ -294,6 +347,10 @@ export function Scenarios() {
               />
             </div>
           </section>
+
+          {(result.inputs.rainPct !== 0 || result.inputs.tempC !== 0) && (
+            <NoChangeNote day={day} variable={variable} onShow={setVariable} />
+          )}
 
           <section className="whatif-maps">
             {MAPS.map(({ grid, title, sub, mode }) => {
@@ -363,9 +420,7 @@ export function Scenarios() {
             </div>
             <div className="context-note">
               <strong>Input days used:</strong> {longDate(data.input_window.start)} to {longDate(data.input_window.end)}.{' '}
-              {data.input_window.is_recorded_period
-                ? 'The changes apply only inside Karnataka.'
-                : 'The IMD record ends before this start date, so the latest recorded days from the same time of year are used instead.'}
+              The changes apply only inside Karnataka.
             </div>
           </section>
         </>
