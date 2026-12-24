@@ -64,6 +64,12 @@ const FEATURED_REPLAYS = [
   },
 ]
 
+// Replay needs 30 recorded days before the date and 14 after it to score the
+// forecast. The IMD record runs from 1 Jan 2010 to 31 Dec 2025.
+const FIRST_REPLAY_DATE = '2010-01-31'
+const LAST_REPLAY_DATE = '2025-12-18'
+const DEFAULT_REPLAY_DATE = FEATURED_REPLAYS[0].date
+
 /* ---------------------------------------------------------------- benchmark
    The benchmark table used to hardcode four rows and stamp "Neural Best" on
    ConvLSTM unconditionally — while the numbers beside it showed climatology
@@ -116,15 +122,6 @@ function bestModelFor(metrics, column) {
     }
   }
   return winner
-}
-
-// Local-timezone "today" as YYYY-MM-DD, used to default the date picker to a live current date
-function getTodayISO() {
-  const d = new Date()
-  const yyyy = d.getFullYear()
-  const mm = String(d.getMonth() + 1).padStart(2, '0')
-  const dd = String(d.getDate()).padStart(2, '0')
-  return `${yyyy}-${mm}-${dd}`
 }
 
 /** Forecast, recorded value and error for one hovered cell of a replay. */
@@ -181,7 +178,9 @@ export function ModelSimulation() {
   // presenter can bookmark an event instead of clicking through to it.
   const [searchParams] = useSearchParams()
   const replayParam = searchParams.get('replay')
-  const replayPreset = FEATURED_REPLAYS.find((r) => r.date === replayParam)
+  // A date outside the replay range is ignored, as if no date was given.
+  const replayDate = replayParam >= FIRST_REPLAY_DATE && replayParam <= LAST_REPLAY_DATE ? replayParam : null
+  const replayPreset = FEATURED_REPLAYS.find((r) => r.date === replayDate)
 
   const [selectedScenario, setSelectedScenario] = useState('immediate')
   const [activeVariable, setActiveVariable] = useState(replayPreset?.variable ?? 'rainfall') // 'rainfall' | 'tmax' | 'tmin'
@@ -195,8 +194,8 @@ export function ModelSimulation() {
   const [renderMode, setRenderMode] = useState('2d') // '2d' | '3d'
 
   // Explorer mode: forward-looking scenarios vs. a specific calendar date lookup
-  const [explorerMode, setExplorerMode] = useState(replayParam ? 'date' : 'future') // 'future' | 'date'
-  const [selectedDate, setSelectedDate] = useState(replayParam || getTodayISO())
+  const [explorerMode, setExplorerMode] = useState(replayDate ? 'date' : 'future') // 'future' | 'date'
+  const [selectedDate, setSelectedDate] = useState(replayDate ?? DEFAULT_REPLAY_DATE)
   const [dateForecast, setDateForecast] = useState(null)
   const [dateLoading, setDateLoading] = useState(false)
   const [dateError, setDateError] = useState(null)
@@ -734,7 +733,8 @@ export function ModelSimulation() {
           <span className="control-label">Forecast Start Date:</span>
           <DatePicker
             value={selectedDate}
-            minDate="2010-01-31"
+            minDate={FIRST_REPLAY_DATE}
+            maxDate={LAST_REPLAY_DATE}
             onChange={(val) => {
               setSelectedDate(val)
               if (val) fetchDateForecast(val)
@@ -959,7 +959,7 @@ export function ModelSimulation() {
                 <Line data={dateLineChartData} options={dateLineChartOptions} />
               </div>
               <div className="context-note">
-                💡 <strong>Replay &amp; verify:</strong> pick any date from Jan 2010 to Dec 2025. The model sees only the 30 days
+                💡 <strong>Replay &amp; verify:</strong> pick any date from 31 Jan 2010 to 18 Dec 2025. The model sees only the 30 days
                 before it, forecasts 14 days ahead, and is scored against what IMD actually recorded. Dates from 2023 onward
                 were held out of training entirely, so they are a fair test.
               </div>
