@@ -9,13 +9,14 @@ export const API_BASE = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:5005'
  * Polls the forecasting API so the shell can tell the truth about whether a
  * model is actually serving.
  *
- * Returns { state, modelLoaded } where state is 'checking' | 'online' | 'offline'.
+ * Returns { state, modelLoaded, latestStartDate } where state is 'checking' | 'online' | 'offline'.
  * `modelLoaded` distinguishes "API up but running on baselines" from "API up
  * with the trained ConvLSTM loaded" — the health endpoint reports both, and
  * conflating them would let the sidebar claim a model that isn't there.
+ * `latestStartDate` is the last start date the API accepts, or null if unknown.
  */
 export function useApiHealth(intervalMs = 30000) {
-  const [health, setHealth] = useState({ state: 'checking', modelLoaded: false })
+  const [health, setHealth] = useState({ state: 'checking', modelLoaded: false, latestStartDate: null })
 
   useEffect(() => {
     let cancelled = false
@@ -30,9 +31,13 @@ export function useApiHealth(intervalMs = 30000) {
         if (!res.ok) throw new Error('unhealthy')
         const data = await res.json()
         next = 'online'
-        if (!cancelled) setHealth({ state: 'online', modelLoaded: Boolean(data.model_loaded) })
+        if (!cancelled) setHealth({
+          state: 'online',
+          modelLoaded: Boolean(data.model_loaded),
+          latestStartDate: data.latest_start_date ?? null,
+        })
       } catch {
-        if (!cancelled) setHealth({ state: 'offline', modelLoaded: false })
+        if (!cancelled) setHealth({ state: 'offline', modelLoaded: false, latestStartDate: null })
       }
       if (!cancelled) timer = setTimeout(check, next === 'online' ? intervalMs : 4000)
     }

@@ -69,8 +69,8 @@ python -m pytest backend/tests                # API and What-If tests, no datase
 4. **Comparisons.** The honest scorecard. Temperature is the model's strength: best
    Tmin overall, and best of four models for Tmax on days 2–5 and Tmin on days 2–7.
    Rainfall is the open problem, and improving it is future work.
-5. **What-If.** Keep 1 July 2024, set rainfall to −20% and press **Run**. The average rainfall
-   forecast drops by about 0.55 mm/day (6%). Reset, then try temperature +2 °C.
+5. **What-If.** Press **Try a monsoon example** (1 July 2024, rainfall −20%). The average rainfall
+   forecast drops by about 0.55 mm/day (6%). **Reset** returns to today's date with no changes.
 
 Presenter tips:
 

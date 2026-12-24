@@ -58,7 +58,7 @@ function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/model-test" element={<ModelSimulation />} />
           <Route path="/comparisons" element={<Comparisons />} />
-          <Route path="/scenarios" element={<Scenarios />} />
+          <Route path="/scenarios" element={<Scenarios latestDate={health.latestStartDate} />} />
         </Routes>
         </ErrorBoundary>
       </main>

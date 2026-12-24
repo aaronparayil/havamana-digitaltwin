@@ -11,7 +11,7 @@ import { DatePicker } from '../components/DatePicker'
 import { KarnatakaMap, MapLegend } from '../components/KarnatakaMap'
 import { CITIES, KARNATAKA_LAND_MASK, VAR_NAME, VAR_UNIT } from '../components/karnatakaGrid'
 import { NoRainNote } from '../components/NoRainNote'
-import { longDate, shortDate } from '../formatDate'
+import { longDate, shortDate, todayISO } from '../formatDate'
 import { API_BASE } from '../hooks/useApiHealth'
 import { chartOptions, lineSeries } from '../styles/chartTheme'
 import { DIFFERENCE_BREAKS, SERIES, seriesFor } from '../styles/dataColors'
@@ -20,7 +20,9 @@ import './Scenarios.css'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, ChartTooltip, Legend, Filler)
 
-const DEFAULTS = { startDate: '2024-07-01', rainPct: 0, tempC: 0 }
+// A function, so that Reset uses today's date even if the page was left open overnight.
+const defaultInputs = () => ({ startDate: todayISO(), rainPct: 0, tempC: 0 })
+const MONSOON_EXAMPLE = { startDate: '2024-07-01', rainPct: -20, tempC: 0 }
 const REQUEST_TIMEOUT_MS = 30000
 
 const VARIABLES = [
@@ -161,8 +163,9 @@ function CappingNote({ capping }) {
   )
 }
 
-export function Scenarios() {
-  const [inputs, setInputs] = useState(DEFAULTS)
+/** `latestDate` is the last start date the API accepts, or null until it answers. */
+export function Scenarios({ latestDate }) {
+  const [inputs, setInputs] = useState(defaultInputs)
   // `result` keeps the inputs it was made from, so the page can tell when the
   // sliders have moved on and the maps are out of date.
   const [result, setResult] = useState(null) // { data, inputs }
@@ -200,18 +203,18 @@ export function Scenarios() {
 
   // Start with the unchanged forecast on screen.
   useEffect(() => {
-    run(DEFAULTS)
+    run(defaultInputs())
     return () => requestRef.current?.abort()
   }, [run])
 
   const update = (patch) => setInputs((prev) => ({ ...prev, ...patch }))
 
-  const reset = () => {
-    setInputs(DEFAULTS)
+  const startFrom = (newInputs) => {
+    setInputs(newInputs)
     setVariable('rainfall')
     setLeadDay(1)
     setCity('Bengaluru (Pilot)')
-    run(DEFAULTS)
+    run(newInputs)
   }
 
   const data = result?.data
@@ -253,6 +256,7 @@ export function Scenarios() {
           <DatePicker
             value={inputs.startDate}
             minDate="2010-01-31"
+            maxDate={latestDate ?? todayISO()}
             onChange={(startDate) => update({ startDate })}
           />
         </div>
@@ -271,8 +275,11 @@ export function Scenarios() {
             {loading ? <RefreshCw size={14} className="spin" /> : <Play size={14} />}
             {loading ? 'Running…' : 'Run'}
           </button>
-          <button className="preset-btn" onClick={reset}>
+          <button className="preset-btn" onClick={() => startFrom(defaultInputs())}>
             <RotateCcw size={14} /> Reset
+          </button>
+          <button className="preset-btn" onClick={() => startFrom(MONSOON_EXAMPLE)}>
+            Try a monsoon example
           </button>
         </div>
       </section>
