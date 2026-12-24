@@ -3,6 +3,7 @@ The start-date rules shared by /api/what-if, /api/forecast/date and /api/predict
 Today is fixed at 24 December 2026 in conftest.py; recorded data runs from
 1 January 2010 to 4 February 2011.
 """
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -49,6 +50,45 @@ def test_bad_dates_return_400(client, ask, bad):
     res = ask(client, bad)
     assert res.status_code == 400
     assert res.get_json()["error"]
+
+
+def input_days(client, dataset):
+    """The first and last recorded day the model was given."""
+    data, dates = dataset
+    window = client.model.inputs[0][0]
+    return tuple(
+        str(dates[np.flatnonzero((data == day).all(axis=(1, 2, 3)))[0]].date())
+        for day in (window[0], window[-1]))
+
+
+@every_endpoint
+def test_future_date_uses_the_30_days_before_it(client, dataset, ask):
+    # 24 December 2010 is the latest 24 December in the test data.
+    ask(client, "2026-12-24")
+    assert input_days(client, dataset) == ("2010-11-24", "2010-12-23")
+
+
+@every_endpoint
+def test_1_january_uses_the_latest_recorded_december(client, dataset, monkeypatch, ask):
+    # End the record on 31 December, as the real one does. The latest 1 January
+    # is then a year older than the latest 31 December.
+    data, dates = dataset
+    monkeypatch.setattr(api_app, "NORMALIZED_TENSOR", data[:365])
+    monkeypatch.setattr(api_app, "DATES", dates[:365])
+    ask(client, "2027-01-01")
+    assert input_days(client, dataset) == ("2010-12-02", "2010-12-31")
+
+
+@pytest.mark.parametrize("scenario, last_day", [
+    ("immediate", "2010-12-24"),  # starts tomorrow, 25 December
+    ("upcoming_monsoon", "2010-06-30"),
+    ("upcoming_summer", "2010-05-09"),
+    ("post_monsoon", "2010-10-14"),
+    ("upcoming_winter", "2010-12-19"),
+])
+def test_outlook_input_ends_the_day_before_it_starts(client, dataset, scenario, last_day):
+    client.get("/api/forecast/future", query_string={"scenario": scenario})
+    assert input_days(client, dataset)[1] == last_day
 
 
 def test_a_leap_day_allows_28_february_next_year(client, monkeypatch):

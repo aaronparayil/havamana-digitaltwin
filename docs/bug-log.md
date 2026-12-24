@@ -2,6 +2,8 @@
 
 Bugs found in HavaMana, oldest fix first. Test names are in `backend/tests/`.
 "No automated test" means there is no pytest test for that bug.
+From BUG-17 on, the Commit column gives the commit title, because a commit cannot contain its own ID.
+Their test outputs and screenshots are in [evidence](evidence/).
 Entries BUG-01 to BUG-06 were written on 24 December 2026 from the September commits.
 
 ## Fixed
@@ -24,11 +26,11 @@ Entries BUG-01 to BUG-06 were written on 24 December 2026 from the September com
 | BUG-14 | A date with a time lost its actual readings | `GET /api/forecast/date?date=2024-07-15T12:00` | 400 | 200, with a recorded date treated as a future one | Recorded dates are stored at midnight, so 12:00 did not match any | Accept only YYYY-MM-DD, with no time | `test_bad_dates_return_400[2010-07-15T12:00-forecast_date]` | `1760a74` |
 | BUG-15 | `/api/predict` ignored the date it was given | `POST /api/predict` with `{"date": "2024-07-01"}` | A forecast from 1 July 2024 | A forecast from today | It called a function that reads the date from the URL, not from the request body | Both endpoints pass their date to one shared function | `test_predict_forecasts_from_the_date_it_was_given` | `d635a16` |
 | BUG-16 | Some replay dates had no actual readings | Model page, Replay & verify, pick 19 December 2025 or later | Only dates that can be checked | A forecast with nothing to compare it with | Replay needs 14 recorded days after the start, and the data ends on 31 December 2025 | The date picker stops at 18 December 2025 | No automated test (checked in Chrome) | `f8a35e2` |
+| BUG-17 | Future dates used the wrong 30 input days | What-If page, start date 24 December 2026, read the "Future date" note | 24 Nov to 23 Dec 2025 | 25 Nov to 24 Dec 2025 | The code looked up the start date itself and then added 1, so the input ended on the matching start day | Look up the day before the start and keep the + 1, as the outlooks in `/api/forecast/future` do. Fixed in What-If, `/api/forecast/date` and `/api/predict` | `test_future_date_uses_the_30_days_before_it`, `test_1_january_uses_the_latest_recorded_december`. Evidence: [test before](evidence/bug17-before-test.txt), [test after](evidence/bug17-after-test.txt), [page before](evidence/bug17-before-page.png), [page after](evidence/bug17-after-page.png) | "Use the 30 days before a future start date" |
 
 ## Open
 
 | ID | Problem | Steps to reproduce | Expected | Actual | Cause | Fix | Test name | Commit |
 |---|---|---|---|---|---|---|---|---|
-| BUG-17 | Future dates use the wrong 30 input days | What-If page, start date 24 December 2026, read the "Future date" note | 24 Nov to 23 Dec 2025 | 25 Nov to 24 Dec 2025 | | | | |
 | BUG-18 | `/api/forecast/future` accepts unknown scenarios | `GET /api/forecast/future?scenario=banana` | 400 | 200, with a normal forecast | | | | |
 | BUG-19 | Old readings are labelled as current | Open the Overview page offline and look at the city table | "Saved reading" | "Observed now" | | | | |

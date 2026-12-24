@@ -59,6 +59,17 @@ def most_recent_historical_analog(dates: pd.DatetimeIndex, month: int, day: int)
         return int(np.argmin(doy_diff))
     return dates.get_loc(matches[-1])
 
+
+def future_window_end(dates: pd.DatetimeIndex, start: pd.Timestamp) -> int:
+    """For a start date past the record, returns the index where the 30 input days stop.
+    Looks up the day BEFORE the start; the + 1 is because a slice leaves out its end index.
+    Looking up the start itself would fail for 1 January 2027: it finds 1 January 2025 and
+    misses all of 2025, where the day before finds 31 December 2025."""
+    day_before = start - pd.Timedelta(days=1)
+    return most_recent_historical_analog(dates, day_before.month, day_before.day) + 1
+
+
+
 def today() -> pd.Timestamp:
     """Today's date on this computer's clock (local time, not UTC). Tests replace it."""
     return pd.Timestamp.now().normalize()
@@ -202,10 +213,9 @@ def forecast_from_date(date_str: Any):
         hist_dates = DATES[target_idx - config.SEQ_LEN_IN : target_idx]
     else:
         # Future date beyond the recorded dataset: ground the input in the most recent
-        # real observations from this same calendar window (same month/day, prior year),
+        # real observations from this same calendar window (same month/day, earlier year),
         # so the forecast reflects the correct season for the requested date.
-        analog_idx = most_recent_historical_analog(DATES, req_date.month, req_date.day)
-        base_idx = min(analog_idx + 1, len(DATES))
+        base_idx = future_window_end(DATES, req_date)
         input_seq = NORMALIZED_TENSOR[base_idx - config.SEQ_LEN_IN : base_idx]
         hist_dates = DATES[base_idx - config.SEQ_LEN_IN : base_idx]
 
@@ -532,7 +542,7 @@ def run_what_if():
     if is_recorded:
         end_idx = DATES.get_loc(start)
     else:
-        end_idx = most_recent_historical_analog(DATES, start.month, start.day) + 1
+        end_idx = future_window_end(DATES, start)
     window = NORMALIZED_TENSOR[end_idx - config.SEQ_LEN_IN : end_idx]
     window_dates = DATES[end_idx - config.SEQ_LEN_IN : end_idx]
 
