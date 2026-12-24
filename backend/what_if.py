@@ -7,8 +7,6 @@ how the model's forecast RESPONDS to its inputs. It is not a climate projection.
 
 Nothing here knows about Flask or TensorFlow, so it can be tested on its own.
 """
-import re
-from datetime import datetime
 from typing import Any, Dict, Tuple
 
 import numpy as np
@@ -19,25 +17,6 @@ from data_pipeline.preprocessor import inverse_transform
 
 RAINFALL_CHANGE_LIMITS = (-50.0, 50.0)    # percent
 TEMPERATURE_CHANGE_LIMITS = (-3.0, 3.0)   # degrees C, applied to Tmax and Tmin
-
-
-def parse_start_date(value: Any, earliest: pd.Timestamp, latest: pd.Timestamp) -> pd.Timestamp:
-    """Reads a strict YYYY-MM-DD date. Raises ValueError if it is invalid or out of range."""
-    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
-        raise ValueError("start_date must be a date in YYYY-MM-DD format")
-    try:
-        # datetime, not pandas: pandas cannot hold years such as 9999.
-        parsed = datetime.strptime(value, "%Y-%m-%d")
-    except ValueError:
-        raise ValueError(f"start_date {value} is not a real calendar date") from None
-    if parsed < earliest.to_pydatetime():
-        raise ValueError(
-            f"start_date {value} is too early: the model needs {config.SEQ_LEN_IN} days of history, "
-            f"so the earliest date is {earliest:%Y-%m-%d}"
-        )
-    if parsed > latest.to_pydatetime():
-        raise ValueError(f"start_date {value} is too far ahead: the latest date is {latest:%Y-%m-%d}")
-    return pd.Timestamp(parsed)
 
 
 def parse_change(value: Any, name: str, limits: Tuple[float, float]) -> float:

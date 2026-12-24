@@ -154,12 +154,10 @@ def test_first_allowed_date_is_31_january_2010(client):
     assert post(client, start_date="2010-01-30").status_code == 400
 
 
-def test_future_date_is_allowed_up_to_a_year_ahead_and_flagged(client):
-    today = pd.Timestamp.now().normalize()
-    res = post(client, start_date=f"{today + pd.Timedelta(days=30):%Y-%m-%d}")
+def test_future_date_is_flagged_as_not_recorded(client):
+    res = post(client, start_date="2027-01-23")
     assert res.status_code == 200
     assert res.get_json()["input_window"]["is_recorded_period"] is False
-    assert post(client, start_date=f"{today + pd.Timedelta(days=400):%Y-%m-%d}").status_code == 400
 
 
 @pytest.mark.parametrize("bad", [

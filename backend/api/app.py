@@ -16,6 +16,7 @@ from data_pipeline.calendar_features import encode_day_of_year
 from models.convlstm_model import load_trained_model
 from models.baselines import PersistenceBaseline, ClimatologyBaseline, LinearTrendBaseline
 import what_if
+from start_dates import latest_start_date, parse_start_date
 
 KARNATAKA_CITIES = {
     "Bengaluru (Pilot)": {"lat": 12.97, "lon": 77.59, "region": "South Interior Plateau", "y": 7, "x": 24},
@@ -57,6 +58,11 @@ def most_recent_historical_analog(dates: pd.DatetimeIndex, month: int, day: int)
         doy_diff = np.abs(dates.dayofyear - target_doy)
         return int(np.argmin(doy_diff))
     return dates.get_loc(matches[-1])
+
+def today() -> pd.Timestamp:
+    """Today's date on this computer's clock (local time, not UTC). Tests replace it."""
+    return pd.Timestamp.now().normalize()
+
 
 app = Flask(__name__)
 CORS(app, resources={r"/api/*": {"origins": "*"}})
@@ -121,7 +127,9 @@ def health_check():
         },
         "variables": config.CHANNELS,
         "input_sequence_days": config.SEQ_LEN_IN,
-        "lookahead_days": config.SEQ_LEN_OUT
+        "lookahead_days": config.SEQ_LEN_OUT,
+        # Tells the date pickers where to stop.
+        "latest_start_date": latest_start_date(today()).strftime("%Y-%m-%d")
     })
 
 
@@ -168,21 +176,15 @@ def get_forecast_by_date():
     date_str = request.args.get("date")
     if not date_str:
         # Default to today so the picker always opens on a live, current-dated forecast
-        date_str = pd.Timestamp.now().normalize().strftime("%Y-%m-%d")
-
-    try:
-        req_date = pd.to_datetime(date_str)
-    except Exception:
-        return jsonify({"error": f"Invalid date format: {date_str}. Use YYYY-MM-DD"}), 400
+        date_str = today().strftime("%Y-%m-%d")
 
     if DATES is None or len(DATES) == 0:
         return jsonify({"error": "Dataset not loaded"}), 500
 
-    min_selectable = DATES[config.SEQ_LEN_IN]
-    if req_date < min_selectable:
-        return jsonify({
-            "error": f"Date {date_str} requires at least 30 preceding days of history; earliest selectable date is {min_selectable.strftime('%Y-%m-%d')}"
-        }), 400
+    try:
+        req_date = parse_start_date(date_str, "date", DATES[config.SEQ_LEN_IN], today())
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
 
     # Find matching date index within the recorded dataset (2010-01-01 through the latest IMD data)
     try:
@@ -327,7 +329,7 @@ def get_future_forecast():
         return jsonify({"error": "Dataset not loaded"}), 500
 
     # Always anchor "future" relative to the real current date, never a stale hardcoded one.
-    today = pd.Timestamp.now().normalize()
+    current_date = today()
 
     # Determine base historical sequence based on future scenario (Karnataka climate regimes).
     # Each scenario's 14-day window always starts at the NEXT upcoming occurrence of its
@@ -335,27 +337,27 @@ def get_future_forecast():
     # observations from that same time of year (so the input reflects the correct season).
     if scenario in ["upcoming_monsoon", "monsoon_surge"]:
         # Southwest Monsoon Surge - Western Ghats / Coastal Peak
-        future_start = get_next_occurrence(7, 1, today)
+        future_start = get_next_occurrence(7, 1, current_date)
         base_idx = most_recent_historical_analog(DATES, 6, 30) + 1
     elif scenario in ["upcoming_summer", "north_heatwave"]:
         # North Karnataka Heatwave - Kalaburagi / Semi-Arid
-        future_start = get_next_occurrence(5, 10, today)
+        future_start = get_next_occurrence(5, 10, current_date)
         base_idx = most_recent_historical_analog(DATES, 5, 9) + 1
     elif scenario in ["post_monsoon", "bengaluru_showers"]:
         # Northeast / Post-Monsoon Showers - Bengaluru / South Interior
-        future_start = get_next_occurrence(10, 15, today)
+        future_start = get_next_occurrence(10, 15, current_date)
         base_idx = most_recent_historical_analog(DATES, 10, 14) + 1
     elif scenario in ["upcoming_winter", "winter_chill"]:
         # Winter cool front in Kodagu / Plateau
-        future_start = get_next_occurrence(12, 20, today)
+        future_start = get_next_occurrence(12, 20, current_date)
         base_idx = most_recent_historical_analog(DATES, 12, 19) + 1
     else:
         # Default: 'immediate' 14-day lookahead starting tomorrow, grounded in the most
         # recent real observations from this same calendar window (same month/day) so the
         # forecast reflects the correct season for "right now" rather than replaying
         # whatever happens to be the last recorded day in the dataset.
-        future_start = today + pd.Timedelta(days=1)
-        analog_idx = most_recent_historical_analog(DATES, today.month, today.day)
+        future_start = current_date + pd.Timedelta(days=1)
+        analog_idx = most_recent_historical_analog(DATES, current_date.month, current_date.day)
         base_idx = min(analog_idx + 1, len(DATES))
 
     input_seq = NORMALIZED_TENSOR[base_idx - config.SEQ_LEN_IN : base_idx]
@@ -513,9 +515,8 @@ def run_what_if():
     if not isinstance(payload, dict):
         return jsonify({"error": "Send a JSON object with start_date, rainfall_change_pct and temperature_change_c"}), 400
 
-    latest = pd.Timestamp.now().normalize() + pd.DateOffset(years=1)
     try:
-        start = what_if.parse_start_date(payload.get("start_date"), DATES[config.SEQ_LEN_IN], latest)
+        start = parse_start_date(payload.get("start_date"), "start_date", DATES[config.SEQ_LEN_IN], today())
         rain_pct = what_if.parse_change(
             payload.get("rainfall_change_pct"), "rainfall_change_pct", what_if.RAINFALL_CHANGE_LIMITS)
         temp_c = what_if.parse_change(

@@ -27,6 +27,7 @@ from api import app as api_app  # noqa: E402
 preprocessor.prepare_full_pipeline = _real_pipeline
 
 import what_if  # noqa: E402
+from models.baselines import ClimatologyBaseline  # noqa: E402
 
 SCALERS = {
     "rainfall": {"min": 0.0, "max": 100.0},
@@ -45,14 +46,18 @@ class LastDayModel:
         return np.repeat(inputs[0][:, -1:], config.SEQ_LEN_OUT, axis=1)
 
 
-@pytest.fixture
+# "Today" in every test, so the one-year limit never depends on the real date.
+TODAY = pd.Timestamp("2026-12-24")
+
+
+@pytest.fixture(scope="session")
 def land_mask():
     mask = np.zeros((config.GRID_HEIGHT, config.GRID_WIDTH), dtype=np.float32)
     mask[2:29, 2:29] = 1.0  # covers every city in KARNATAKA_CITIES
     return mask
 
 
-@pytest.fixture
+@pytest.fixture(scope="session")
 def dataset(land_mask):
     """400 days from 1 Jan 2010. As in the real data, rain also falls outside the
     state, while temperature there is 0."""
@@ -67,10 +72,20 @@ def dataset(land_mask):
     return data, dates
 
 
+@pytest.fixture(scope="session")
+def climatology(dataset):
+    data, dates = dataset
+    model = ClimatologyBaseline()
+    model.fit(data, dates, config.TRAIN_YEARS)
+    return model
+
+
 @pytest.fixture
-def client(monkeypatch, dataset, land_mask):
+def client(monkeypatch, dataset, land_mask, climatology):
     data, dates = dataset
     model = LastDayModel()
+    monkeypatch.setattr(api_app, "today", lambda: TODAY)
+    monkeypatch.setattr(api_app, "CLIMATOLOGY_MODEL", climatology)
     monkeypatch.setattr(api_app, "NORMALIZED_TENSOR", data)
     monkeypatch.setattr(api_app, "DATES", dates)
     monkeypatch.setattr(api_app, "LAND_MASK", land_mask)

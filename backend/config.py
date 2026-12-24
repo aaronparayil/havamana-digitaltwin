@@ -45,6 +45,10 @@ NUM_CHANNELS = len(CHANNELS)
 SEQ_LEN_IN = 30    # 30 historical days input
 SEQ_LEN_OUT = 14   # 14 future days forecast lookahead
 
+# How far past today a forecast may start. Later dates would only reuse the same
+# recorded days again, because the IMD record ends in 2025.
+MAX_YEARS_AHEAD = 1
+
 # Chronological Data Splits
 START_YEAR = 2010
 END_YEAR = 2025
