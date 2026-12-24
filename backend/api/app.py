@@ -365,7 +365,7 @@ def get_future_forecast():
         # Winter cool front in Kodagu / Plateau
         future_start = get_next_occurrence(12, 20, current_date)
         base_idx = most_recent_historical_analog(DATES, 12, 19) + 1
-    else:
+    elif scenario == "immediate":
         # Default: 'immediate' 14-day lookahead starting tomorrow, grounded in the most
         # recent real observations from this same calendar window (same month/day) so the
         # forecast reflects the correct season for "right now" rather than replaying
@@ -373,6 +373,10 @@ def get_future_forecast():
         future_start = current_date + pd.Timedelta(days=1)
         analog_idx = most_recent_historical_analog(DATES, current_date.month, current_date.day)
         base_idx = min(analog_idx + 1, len(DATES))
+    else:
+        return jsonify({
+            "error": "scenario must be one of: immediate, upcoming_monsoon, upcoming_summer, post_monsoon, upcoming_winter"
+        }), 400
 
     input_seq = NORMALIZED_TENSOR[base_idx - config.SEQ_LEN_IN : base_idx]
     hist_dates = DATES[base_idx - config.SEQ_LEN_IN : base_idx]
