@@ -1,5 +1,5 @@
 """
-The start-date rules shared by /api/what-if and /api/forecast/date.
+The start-date rules shared by /api/what-if, /api/forecast/date and /api/predict.
 Today is fixed at 24 December 2026 in conftest.py; recorded data runs from
 1 January 2010 to 4 February 2011.
 """
@@ -18,7 +18,11 @@ def forecast_date(client, date):
     return client.get("/api/forecast/date", query_string={"date": date})
 
 
-every_endpoint = pytest.mark.parametrize("ask", [what_if, forecast_date])
+def predict(client, date):
+    return client.post("/api/predict", json={"date": date})
+
+
+every_endpoint = pytest.mark.parametrize("ask", [what_if, forecast_date, predict])
 
 
 @every_endpoint
@@ -55,6 +59,16 @@ def test_a_leap_day_allows_28_february_next_year(client, monkeypatch):
 
 def test_health_reports_the_latest_date_for_the_date_pickers(client):
     assert client.get("/api/health").get_json()["latest_start_date"] == "2027-12-24"
+
+
+def test_predict_forecasts_from_the_date_it_was_given(client):
+    body = predict(client, "2010-07-01").get_json()
+    assert body["forecast_start_date"] == "2010-07-01"
+    assert body == forecast_date(client, "2010-07-01").get_json()
+
+
+def test_predict_rejects_an_empty_date(client):
+    assert predict(client, None).status_code == 400
 
 
 def test_forecast_without_a_date_starts_today(client):

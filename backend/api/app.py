@@ -177,7 +177,11 @@ def get_forecast_by_date():
     if not date_str:
         # Default to today so the picker always opens on a live, current-dated forecast
         date_str = today().strftime("%Y-%m-%d")
+    return forecast_from_date(date_str)
 
+
+def forecast_from_date(date_str: Any):
+    """Checks the date and builds the forecast response for /api/forecast/date and /api/predict."""
     if DATES is None or len(DATES) == 0:
         return jsonify({"error": "Dataset not loaded"}), 500
 
@@ -462,8 +466,7 @@ def on_demand_predict():
     """
     payload = request.get_json(force=True, silent=True) or {}
     if "date" in payload:
-        # Redirect to date forecast logic
-        return get_forecast_by_date()
+        return forecast_from_date(payload["date"])
         
     if "sequence" in payload:
         try:
