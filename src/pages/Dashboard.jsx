@@ -252,7 +252,7 @@ export function Dashboard() {
       <section className="panel" style={{ marginTop: 'var(--space-4)' }} data-tour="city-table">
         <div className="panel-heading">
           <div>
-            <span className="section-kicker">Major cities · observed now</span>
+            <span className="section-kicker">Major cities · {isStale ? 'Saved reading' : 'observed now'}</span>
             <h2>Live city readings</h2>
           </div>
           <div className="pill-group">
