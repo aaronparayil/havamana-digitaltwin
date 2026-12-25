@@ -5,17 +5,19 @@ of rainfall, maximum and minimum temperature on a 32×32 grid (~22 km cells) and
 next 14 days. It uses 16 years of IMD gridded observations (2010–2025): 2010–2020 for training,
 2021–2022 for validation and 2023–2025 for testing.
 
-The app has four pages:
+The app has five pages:
 
 | Page | What it shows |
 | --- | --- |
 | **Overview** | Live wind, temperature and air quality for 20 Indian cities on an interactive 3D globe (Open-Meteo, not this model's output) |
 | **Model** | The Karnataka digital twin: 14-day forecasts as a 2D grid or 3D terrain, plus **Replay & verify**, which re-runs the model on past dates and scores it against what IMD actually recorded |
-| **What-If** | Change the rainfall or temperature in the model's 30 input days and compare the original forecast, the changed forecast and the difference |
+| **What-If** | Change the rainfall or temperature in the model's 30 input days and compare the original forecast, the changed forecast and the difference. Rainfall can change by up to ±30% in steps of 1%, and temperature by up to ±3 °C. **Save run** keeps the result |
+| **History** | Saved What-If runs. View one again with its maps, open it in What-If, or delete it |
 | **Comparisons** | Benchmark on the held-out 2023–2025 test split (1,083 forecasts) against persistence, climatology and linear-trend baselines |
 
 What-If shows how the model responds to changed inputs. It is not a climate change prediction.
-See [docs/what-if-validation.md](docs/what-if-validation.md) for the check on the real model.
+See [docs/what-if-validation.md](docs/what-if-validation.md) for the check on the real model,
+and [docs/database.md](docs/database.md) for how runs are saved.
 
 ## Run locally
 
@@ -53,7 +55,8 @@ npm run lint
 python backend/evaluate.py     # recompute benchmark metrics and figures
 
 pip install -r backend/requirements-dev.txt   # once, adds pytest
-python -m pytest backend/tests                # API and What-If tests, no dataset needed
+python -m pytest backend/tests                # backend tests, no dataset needed
+npm run test:ui                               # date and What-If helper tests for the pages
 ```
 
 ## Run it on another laptop
@@ -133,6 +136,8 @@ Optional settings:
    Rainfall is the open problem, and improving it is future work.
 5. **What-If.** Press **Try a monsoon example** (1 July 2024, rainfall −20%). The average rainfall
    forecast drops by about 0.55 mm/day (6%). **Reset** returns to today's date with no changes.
+6. **Save run**, then **History**. Run the example again, type a name and press **Save run**. On
+   the History page, press **View**: the saved details appear at once, and the model makes the maps again.
 
 Presenter tips:
 
@@ -177,7 +182,9 @@ Presenter tips:
 
 ```
 backend/
-  api/app.py            Flask API: /api/health, /api/forecast/date, /api/forecast/future, /api/what-if, /api/metrics
+  api/app.py            Flask API: /api/health, /api/forecast/date, /api/forecast/future, /api/predict, /api/what-if, /api/runs, /api/metrics
+  database.py           saved What-If runs (SQLite through SQLAlchemy)
+  start_dates.py        which start dates are allowed
   what_if.py            What-If calculation: changes the input window and compares forecasts
   tests/                pytest suite on small synthetic data
   models/               ConvLSTM2D architecture + loader, baseline forecasters
@@ -186,7 +193,13 @@ backend/
   saved_models/         trained weights + scaler parameters
   outputs/              evaluation metrics JSON and figures
 src/
-  pages/                Overview (Dashboard), Model, Comparisons, What-If (Scenarios)
-  components/           Globe3D, ForecastTerrain3D, TopBar, Search, DatePicker
+  pages/                Overview (Dashboard), Model, Comparisons, What-If (Scenarios), History
+  components/           Globe3D, ForecastTerrain3D, ForecastComparison, RunDetails, TopBar, Search, DatePicker
   styles/               design tokens, validated data colour scales, chart theme
+docs/
+  database.md           how saved runs are stored
+  what-if-validation.md What-If checked on the real model
+  test-cases.md         manual test cases for every page
+  bug-log.md            every bug found and how it was fixed
+  evidence/             test output and screenshots from bug fixes
 ```
