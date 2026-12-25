@@ -595,7 +595,7 @@ def calculate_what_if(start: pd.Timestamp, rain_pct: float, temp_c: float) -> Di
 def run_what_if():
     """
     Returns the original and changed forecasts and their difference. Saves nothing.
-    JSON body: {"start_date": "YYYY-MM-DD", "rainfall_change_pct": -50..50, "temperature_change_c": -3..3}
+    JSON body: {"start_date": "YYYY-MM-DD", "rainfall_change_pct": -30..30, "temperature_change_c": -3..3}
     """
     try:
         inputs = read_what_if_inputs(read_json_object())

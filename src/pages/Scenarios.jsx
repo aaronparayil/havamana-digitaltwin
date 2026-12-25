@@ -189,7 +189,7 @@ export function Scenarios({ latestDate }) {
         </div>
         <ChangeSlider
           id="whatif-rain" label="Rainfall change" display={`${signed(inputs.rainPct, 0)}%`}
-          min={-50} max={50} step={5} value={inputs.rainPct}
+          min={-30} max={30} step={1} value={inputs.rainPct}
           onChange={(rainPct) => update({ rainPct })}
         />
         <ChangeSlider

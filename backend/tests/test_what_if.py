@@ -124,7 +124,7 @@ def test_zero_change_gives_the_same_forecast(client):
 
 
 def test_every_map_is_zero_outside_karnataka(client, land_mask):
-    body = post(client, rainfall_change_pct=50, temperature_change_c=3).get_json()
+    body = post(client, rainfall_change_pct=30, temperature_change_c=3).get_json()
     for day in body["days"]:
         for grid in ("original_grid", "changed_grid", "difference_grid"):
             for var in config.CHANNELS:
@@ -160,6 +160,17 @@ def test_future_date_is_flagged_as_not_recorded(client):
     assert res.get_json()["input_window"]["is_recorded_period"] is False
 
 
+@pytest.mark.parametrize("change", [
+    {"rainfall_change_pct": -30}, {"rainfall_change_pct": 30}, {"rainfall_change_pct": -17},
+    {"temperature_change_c": -3}, {"temperature_change_c": 3},
+])
+def test_slider_limits_and_exact_percentages_are_accepted(client, change):
+    res = post(client, **change)
+    assert res.status_code == 200
+    (name, value), = change.items()
+    assert res.get_json()[name] == value
+
+
 @pytest.mark.parametrize("bad", [
     {"start_date": None},
     {"start_date": ""},
@@ -171,8 +182,8 @@ def test_future_date_is_flagged_as_not_recorded(client):
     {"start_date": "2010-07-01T12:00"},
     {"start_date": "2009-12-31"},
     {"start_date": "9999-12-31"},
-    {"rainfall_change_pct": -50.1},
-    {"rainfall_change_pct": 51},
+    {"rainfall_change_pct": -30.1},
+    {"rainfall_change_pct": 31},
     {"rainfall_change_pct": "10"},
     {"rainfall_change_pct": None},
     {"rainfall_change_pct": True},

@@ -15,7 +15,7 @@ import pandas as pd
 import config
 from data_pipeline.preprocessor import inverse_transform
 
-RAINFALL_CHANGE_LIMITS = (-50.0, 50.0)    # percent
+RAINFALL_CHANGE_LIMITS = (-30.0, 30.0)    # percent
 TEMPERATURE_CHANGE_LIMITS = (-3.0, 3.0)   # degrees C, applied to Tmax and Tmin
 
 

@@ -115,7 +115,7 @@ def test_name_can_be_left_out(client, db):
 @pytest.mark.parametrize("bad", [
     {"name": "x" * 81}, {"name": 5}, {"name": ["a"]}, {"name": "\ud800"},
     {"start_date": None}, {"start_date": "hello"}, {"start_date": "2010-01-30"}, {"start_date": "2027-12-25"},
-    {"rainfall_change_pct": 51}, {"rainfall_change_pct": "10"}, {"temperature_change_c": -3.1},
+    {"rainfall_change_pct": 31}, {"rainfall_change_pct": "10"}, {"temperature_change_c": -3.1},
     {"temperature_change_c": None},
 ])
 def test_bad_input_returns_400_and_saves_nothing(client, db, bad):
