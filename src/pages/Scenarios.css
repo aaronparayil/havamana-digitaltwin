@@ -62,6 +62,38 @@
   cursor: progress;
 }
 
+.whatif-save {
+  justify-content: flex-start;
+}
+
+.whatif-save input {
+  width: 280px;
+  max-width: 100%;
+  font-family: var(--font-sans);
+}
+
+.whatif-save .preset-btn {
+  padding: 9px var(--space-4);
+}
+
+.whatif-save .preset-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.whatif-save span {
+  color: var(--ink-secondary);
+  font: 400 13px/1.5 var(--font-sans);
+}
+
+.whatif-save a {
+  color: var(--accent);
+}
+
+.whatif-save .whatif-save-error {
+  color: var(--status-warning);
+}
+
 .whatif-loading,
 .whatif-stale {
   display: flex;

@@ -36,6 +36,13 @@ const DESTINATIONS = [
     keywords: 'what-if whatif scenario simulator change rainfall temperature inputs slider difference compare',
     to: '/scenarios',
   },
+  {
+    id: 'history',
+    title: 'Saved What-If runs',
+    category: 'History',
+    keywords: 'history saved runs database open delete past results',
+    to: '/history',
+  },
 ]
 
 export function SearchModal({ isOpen, onClose }) {

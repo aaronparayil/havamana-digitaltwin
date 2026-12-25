@@ -1,20 +1,22 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import {
-  AlertCircle, CloudRain, Info, Play, RefreshCw, RotateCcw, Thermometer,
+  AlertCircle, CloudRain, Info, Play, RefreshCw, RotateCcw, Save, Thermometer,
 } from 'lucide-react'
 import { Line } from 'react-chartjs-2'
 import {
   Chart as ChartJS, CategoryScale, LinearScale, PointElement,
   LineElement, Tooltip as ChartTooltip, Legend, Filler,
 } from 'chart.js'
+import { requestJson } from '../api'
 import { DatePicker } from '../components/DatePicker'
 import { KarnatakaMap, MapLegend } from '../components/KarnatakaMap'
 import { CITIES, KARNATAKA_LAND_MASK, VAR_NAME, VAR_UNIT } from '../components/karnatakaGrid'
 import { NoRainNote } from '../components/NoRainNote'
 import { longDate, shortDate, todayISO } from '../formatDate'
-import { API_BASE } from '../hooks/useApiHealth'
 import { chartOptions, lineSeries } from '../styles/chartTheme'
 import { DIFFERENCE_BREAKS, SERIES, seriesFor } from '../styles/dataColors'
+import { sameInputs, signed, toRequest } from '../whatIf'
 import './ModelSimulation.css'
 import './Scenarios.css'
 
@@ -38,42 +40,6 @@ const MAPS = [
   { grid: 'changed_grid', title: 'Changed', sub: 'Your inputs', mode: 'forecast' },
   { grid: 'difference_grid', title: 'Difference', sub: 'Changed minus original', mode: 'difference' },
 ]
-
-/** "+1.98", "−0.55" or "0.00": the sign is always visible, and never "−0.00". */
-function signed(value, digits = 2) {
-  const text = Math.abs(value).toFixed(digits)
-  if (Number(text) === 0) return text
-  return `${value > 0 ? '+' : '−'}${text}`
-}
-
-const sameInputs = (a, b) =>
-  a.startDate === b.startDate && a.rainPct === b.rainPct && a.tempC === b.tempC
-
-/** Runs the model on the original and changed inputs. Throws an Error fit to show the user. */
-async function requestWhatIf(inputs, signal) {
-  let res
-  try {
-    res = await fetch(`${API_BASE}/api/what-if`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        start_date: inputs.startDate,
-        rainfall_change_pct: inputs.rainPct,
-        temperature_change_c: inputs.tempC,
-      }),
-      signal,
-    })
-  } catch (err) {
-    if (err.name === 'AbortError') throw err
-    if (err.name === 'TimeoutError') throw new Error('The model took too long to answer. Please try again.')
-    throw new Error(
-      'The website is not reachable. Check that it is still running, then try again.'
-    )
-  }
-  const data = await res.json().catch(() => null)
-  if (!res.ok || !data) throw new Error(data?.error ?? `The API returned an error (${res.status}).`)
-  return data
-}
 
 function ChangeSlider({ id, label, value, display, min, max, step, onChange }) {
   return (
@@ -163,9 +129,58 @@ function CappingNote({ capping }) {
   )
 }
 
+/**
+ * Saves the run on screen. Only its name, date and slider values are sent; the
+ * server calculates the results again itself. `result` is what the maps show, or
+ * null, and `canSave` is false while they do not match the sliders.
+ */
+function SaveRun({ result, canSave }) {
+  const [name, setName] = useState('')
+  // Remembers which result it belongs to, so a new run can be saved again.
+  const [last, setLast] = useState(null) // { result, status: 'saving' | 'saved' | 'failed', message }
+  const now = last?.result === result ? last : null
+
+  const save = async (event) => {
+    event.preventDefault()
+    setLast({ result, status: 'saving' })
+    try {
+      const run = await requestJson('/api/runs', {
+        method: 'POST',
+        body: { name, ...toRequest(result.inputs) },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      })
+      setName('')
+      setLast({ result, status: 'saved', message: run.name ? `Saved as “${run.name}”.` : 'Saved without a name.' })
+    } catch (err) {
+      setLast({ result, status: 'failed', message: err.message })
+    }
+  }
+
+  return (
+    <form className="sim-controls-bar whatif-save" onSubmit={save} aria-label="Save this run">
+      <label className="control-label" htmlFor="whatif-name">Name (optional)</label>
+      <input
+        id="whatif-name" type="text" className="date-input" maxLength={80} autoComplete="off"
+        placeholder="For example, Dry July" value={name} onChange={(e) => setName(e.target.value)}
+      />
+      <button className="preset-btn" type="submit" disabled={!canSave || now?.status === 'saving' || now?.status === 'saved'}>
+        {now?.status === 'saving' ? <RefreshCw size={14} className="spin" /> : <Save size={14} />}
+        {now?.status === 'saving' ? 'Saving…' : 'Save run'}
+      </button>
+      {now?.status === 'saved' && (
+        <span role="status">{now.message} <Link to="/history" viewTransition>See it in History</Link></span>
+      )}
+      {now?.status === 'failed' && <span className="whatif-save-error" role="alert">Not saved. {now.message}</span>}
+    </form>
+  )
+}
+
 /** `latestDate` is the last start date the API accepts, or null until it answers. */
 export function Scenarios({ latestDate }) {
-  const [inputs, setInputs] = useState(defaultInputs)
+  // "Open" on the History page sends the saved settings along. Otherwise start from today.
+  const opened = useLocation().state?.inputs
+  const [firstInputs] = useState(() => opened ?? defaultInputs())
+  const [inputs, setInputs] = useState(firstInputs)
   // `result` keeps the inputs it was made from, so the page can tell when the
   // sliders have moved on and the maps are out of date.
   const [result, setResult] = useState(null) // { data, inputs }
@@ -186,10 +201,11 @@ export function Scenarios({ latestDate }) {
     setLoading(true)
     setError(null)
     try {
-      const data = await requestWhatIf(
-        runInputs,
-        AbortSignal.any([controller.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)])
-      )
+      const data = await requestJson('/api/what-if', {
+        method: 'POST',
+        body: toRequest(runInputs),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
+      })
       if (controller.signal.aborted) return
       setResult({ data, inputs: runInputs })
     } catch (err) {
@@ -201,11 +217,11 @@ export function Scenarios({ latestDate }) {
     setLoading(false)
   }, [])
 
-  // Start with the unchanged forecast on screen.
+  // Start with a forecast on screen: the opened run, or an unchanged one.
   useEffect(() => {
-    run(defaultInputs())
+    run(firstInputs)
     return () => requestRef.current?.abort()
-  }, [run])
+  }, [run, firstInputs])
 
   const update = (patch) => setInputs((prev) => ({ ...prev, ...patch }))
 
@@ -283,6 +299,8 @@ export function Scenarios({ latestDate }) {
           </button>
         </div>
       </section>
+
+      <SaveRun result={result} canSave={Boolean(result) && !loading && !outOfDate} />
 
       {error && (
         <div className="demo-banner" role="alert">

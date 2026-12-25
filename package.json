@@ -9,6 +9,7 @@
     "dev:frontend": "vite",
     "dev:backend": "python -m backend.api.app",
     "snapshot": "node scripts/snapshot-live.mjs",
+    "test:ui": "node --test \"src/**/*.test.js\"",
     "build": "vite build",
     "lint": "oxlint",
     "preview": "vite preview"

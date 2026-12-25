@@ -1,4 +1,4 @@
-import { LayoutDashboard, Activity, BarChart3, SlidersHorizontal } from 'lucide-react'
+import { LayoutDashboard, Activity, BarChart3, SlidersHorizontal, History } from 'lucide-react'
 
 /* Route table for the top navigation.
    Kept out of TopBar.jsx deliberately: React Fast Refresh only preserves a
@@ -11,4 +11,5 @@ export const NAV = [
   { to: '/model-test', label: 'Model', icon: Activity },
   { to: '/comparisons', label: 'Comparisons', icon: BarChart3 },
   { to: '/scenarios', label: 'What-If', icon: SlidersHorizontal },
+  { to: '/history', label: 'History', icon: History },
 ]

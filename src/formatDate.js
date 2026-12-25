@@ -23,3 +23,13 @@ export function shortDate(iso) {
 export function longDate(iso) {
   return `${shortDate(iso)} ${iso.slice(0, 4)}`
 }
+
+const INDIA_OFFSET_MS = 5.5 * 60 * 60 * 1000
+
+/** A UTC time from the API in Indian time: '2026-12-25T14:56:11Z' -> '25 Dec 2026, 8:26 pm'.
+    India is always 5 h 30 min ahead of UTC, so this does not depend on the laptop's settings. */
+export function indianTime(utc) {
+  const [date, time] = new Date(new Date(utc).getTime() + INDIA_OFFSET_MS).toISOString().split('T')
+  const [hour, minute] = time.split(':')
+  return `${longDate(date)}, ${hour % 12 || 12}:${minute} ${hour < 12 ? 'am' : 'pm'}`
+}

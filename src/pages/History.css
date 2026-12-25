@@ -1,0 +1,62 @@
+/* History page: layout only. The table, buttons and banner are shared with the
+   Model page and styled in ModelSimulation.css. */
+
+.history-message {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 200px;
+  padding: var(--space-5);
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink-secondary);
+  font: 400 14px/1.6 var(--font-sans);
+}
+
+.history-message strong {
+  color: var(--ink);
+}
+
+.history-message a {
+  color: var(--accent);
+}
+
+.history-error .preset-btn {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.history-table th[colspan] {
+  text-align: center;
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+}
+
+/* A name can be 80 characters long. */
+.history-table .history-name {
+  min-width: 140px;
+  max-width: 240px;
+  color: var(--ink);
+  font-weight: 500;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.history-name em {
+  color: var(--ink-muted);
+  font-weight: 400;
+}
+
+.history-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.history-actions .is-danger {
+  border-color: var(--status-critical, #d03b3b);
+  color: var(--ink);
+}

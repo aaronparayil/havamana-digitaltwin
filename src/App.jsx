@@ -8,6 +8,7 @@ import { Dashboard } from './pages/Dashboard'
 import { ModelSimulation } from './pages/ModelSimulation'
 import { Comparisons } from './pages/Comparisons'
 import { Scenarios } from './pages/Scenarios'
+import { History } from './pages/History'
 import './App.css'
 
 // Browser-tab titles, so a presenter with several tabs open can find each page.
@@ -16,6 +17,7 @@ const TITLES = {
   '/model-test': 'Karnataka forecast',
   '/comparisons': 'Model accuracy',
   '/scenarios': 'What-If simulator',
+  '/history': 'Saved What-If runs',
 }
 
 function App() {
@@ -59,6 +61,7 @@ function App() {
           <Route path="/model-test" element={<ModelSimulation />} />
           <Route path="/comparisons" element={<Comparisons />} />
           <Route path="/scenarios" element={<Scenarios latestDate={health.latestStartDate} />} />
+          <Route path="/history" element={<History />} />
         </Routes>
         </ErrorBoundary>
       </main>
