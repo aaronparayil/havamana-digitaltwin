@@ -1,5 +1,11 @@
 /* Shared by the What-If and History pages. */
 
+export const VARIABLES = ['rainfall', 'tmax', 'tmin']
+export const REQUEST_TIMEOUT_MS = 30000
+
+/** What the maps and chart show at first. */
+export const FIRST_VIEW = { variable: 'rainfall', leadDay: 1, city: 'Bengaluru (Pilot)' }
+
 /** "+1.98", "−0.55" or "0.00": the sign is always visible, and never "−0.00". */
 export function signed(value, digits = 2) {
   const text = Math.abs(value).toFixed(digits)

@@ -1,0 +1,144 @@
+/* The saved-run pop-up on the History page. */
+
+.run-details {
+  width: min(1240px, calc(100vw - 48px));
+  height: calc(100dvh - 48px);
+  max-width: none;
+  max-height: none;
+  margin: auto;
+  padding: 0;
+  background: var(--plane);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+}
+
+.run-details::backdrop {
+  background: rgba(3, 8, 12, 0.72);
+}
+
+/* The page behind must not scroll while the pop-up is open. */
+html:has(.run-details[open]),
+html:has(.run-details[open]) body {
+  overflow: hidden;
+}
+
+/* Header and footer stay in place; only the middle scrolls. */
+.run-details-frame {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.run-details-header,
+.run-details-footer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  background: var(--surface-1);
+}
+
+.run-details-header {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+
+.run-details-header h2 {
+  margin: var(--space-1) 0 0;
+  font: var(--text-h2);
+  overflow-wrap: anywhere;
+}
+
+.run-details-x {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink-secondary);
+}
+
+.run-details-x:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.run-details-footer {
+  justify-content: flex-end;
+  border-top: 1px solid var(--line);
+}
+
+.run-details-footer .preset-btn {
+  padding: 9px var(--space-4);
+}
+
+.run-details-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-5);
+}
+
+.run-details-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-7);
+  margin: 0 0 var(--space-5);
+}
+
+.run-details-list dt {
+  font: var(--text-label);
+  letter-spacing: var(--label-spacing);
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+
+.run-details-list dd {
+  margin: var(--space-1) 0 0;
+  font: 500 14px/1.4 var(--font-sans);
+}
+
+.run-details-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 320px;
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink-secondary);
+  font: 400 13px/1.5 var(--font-sans);
+}
+
+@media (max-width: 760px) {
+  .run-details {
+    width: 100vw;
+    height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .run-details-body {
+    padding: var(--space-4);
+  }
+}
+
+@media (max-width: 760px) {
+  /* All three results fit without scrolling sideways. */
+  .run-details .benchmark-table th,
+  .run-details .benchmark-table td {
+    padding: var(--space-2);
+    font-size: 11px;
+    letter-spacing: 0;
+    white-space: normal;
+  }
+}

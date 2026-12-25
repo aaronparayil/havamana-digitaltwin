@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AlertCircle, FolderOpen, RefreshCw, Trash2 } from 'lucide-react'
+import { AlertCircle, Eye, RefreshCw, Trash2 } from 'lucide-react'
 import { requestJson } from '../api'
+import { RunDetails } from '../components/RunDetails'
 import { indianTime, longDate } from '../formatDate'
 import { signed, toInputs } from '../whatIf'
 import './ModelSimulation.css'
@@ -12,6 +13,7 @@ export function History() {
   const [error, setError] = useState(null)
   const [askingId, setAskingId] = useState(null) // the run whose "Delete?" question is open
   const [deletingId, setDeletingId] = useState(null)
+  const [viewing, setViewing] = useState(null) // the run shown in the pop-up
   const navigate = useNavigate()
 
   const load = useCallback(async () => {
@@ -27,7 +29,7 @@ export function History() {
   useEffect(() => { load() }, [load])
 
   // The What-If page reads these inputs when it opens, and runs them.
-  const open = (run) => navigate('/scenarios', { state: { inputs: toInputs(run) }, viewTransition: true })
+  const edit = (run) => navigate('/scenarios', { state: { inputs: toInputs(run) }, viewTransition: true })
 
   const remove = async (run) => {
     setDeletingId(run.id)
@@ -124,8 +126,8 @@ export function History() {
                           </div>
                         ) : (
                           <div className="history-actions">
-                            <button className="preset-btn" aria-label={`Open ${label}`} onClick={() => open(run)}>
-                              <FolderOpen size={14} /> Open
+                            <button className="preset-btn" aria-label={`View ${label}`} onClick={() => setViewing(run)}>
+                              <Eye size={14} /> View
                             </button>
                             <button className="preset-btn" aria-label={`Delete ${label}`} onClick={() => setAskingId(run.id)}>
                               <Trash2 size={14} /> Delete
@@ -141,6 +143,8 @@ export function History() {
           </div>
         </section>
       )}
+
+      {viewing && <RunDetails run={viewing} onClose={() => setViewing(null)} onEdit={() => edit(viewing)} />}
     </div>
   )
 }
