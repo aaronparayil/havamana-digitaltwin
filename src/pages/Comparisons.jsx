@@ -78,6 +78,8 @@ export function Comparisons() {
           fetch(`${API_BASE}/api/metrics`),
           fetch(`${API_BASE}/api/forecast/date`)
         ])
+        // 502 is the proxy in vite.config.js saying that the API is not running.
+        if (metricsRes.status === 502 || cityRes.status === 502) throw new Error('Failed to fetch')
         if (metricsRes.status === 404) {
           throw new Error('No evaluation results yet. Run python backend/evaluate.py to generate them.')
         }

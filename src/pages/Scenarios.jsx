@@ -67,7 +67,7 @@ async function requestWhatIf(inputs, signal) {
     if (err.name === 'AbortError') throw err
     if (err.name === 'TimeoutError') throw new Error('The model took too long to answer. Please try again.')
     throw new Error(
-      `The forecasting API at ${API_BASE} is not reachable. Start the backend, wait until the top bar says “Model active”, then press Run.`
+      'The website is not reachable. Check that it is still running, then try again.'
     )
   }
   const data = await res.json().catch(() => null)

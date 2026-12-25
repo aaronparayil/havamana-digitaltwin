@@ -257,6 +257,7 @@ export function ModelSimulation() {
   const fetchMetrics = async () => {
     try {
       const res = await fetch(`${API_BASE}/api/metrics`)
+      if (res.status === 502) throw new Error('The API is not running') // sent by the proxy in vite.config.js
       if (res.ok) {
         const data = await res.json()
         setBenchmarkMetrics(data)
@@ -664,7 +665,7 @@ export function ModelSimulation() {
           <AlertCircle size={16} />
           <div>
             <strong>Showing demo data, not model output.</strong>{' '}
-            The forecasting API at <code>{API_BASE}</code> is unreachable, so every
+            The forecasting API is unreachable, so every
             value on this page is generated locally for layout purposes. Start the backend
             to see real ConvLSTM2D forecasts. <em>Retrying every 5 seconds…</em>
           </div>

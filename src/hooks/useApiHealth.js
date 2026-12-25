@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 
-/* 127.0.0.1, not "localhost": on Windows, localhost resolves to IPv6 first,
-   Flask listens on IPv4 only, and every request waited ~200 ms for the
-   fallback before connecting. Measured: /api/health 225 ms -> 25 ms. */
-export const API_BASE = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:5005'
+/* Empty by default, so requests go to /api/... on the website's own address and
+   vite.config.js forwards them to the backend. VITE_API_URL overrides this. */
+export const API_BASE = import.meta.env.VITE_API_URL ?? ''
 
 /**
  * Polls the forecasting API so the shell can tell the truth about whether a

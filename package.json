@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.js",
+    "dev:share": "node scripts/dev.js --share",
     "dev:frontend": "vite",
     "dev:backend": "python -m backend.api.app",
     "snapshot": "node scripts/snapshot-live.mjs",

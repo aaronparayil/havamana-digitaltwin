@@ -79,7 +79,7 @@ def today() -> pd.Timestamp:
 
 
 app = Flask(__name__)
-CORS(app, resources={r"/api/*": {"origins": "*"}})
+CORS(app, resources={r"/api/*": {"origins": config.CORS_ORIGINS}})
 
 # Global State
 DATASET = None
@@ -530,9 +530,11 @@ def model_not_loaded(_error):
 
 
 def read_json_object() -> Dict[str, Any]:
-    payload = request.get_json(force=True, silent=True)
+    # Only requests marked as JSON. Browsers ask the API before letting another website
+    # send those, but not before plain text.
+    payload = request.get_json(silent=True)
     if not isinstance(payload, dict):
-        raise ValueError("Send a JSON object with start_date, rainfall_change_pct and temperature_change_c")
+        raise ValueError("Send a JSON object (Content-Type: application/json) with start_date, rainfall_change_pct and temperature_change_c")
     return payload
 
 

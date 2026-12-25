@@ -1,4 +1,5 @@
 import { spawn } from 'child_process'
+import { createSocket } from 'dgram'
 import { existsSync } from 'fs'
 import { join } from 'path'
 
@@ -31,11 +32,29 @@ const backend = spawn(pyCmd, ['-m', 'backend.api.app'], {
 // 2. Launch Vite Frontend Dev Server
 console.log('\x1b[32m%s\x1b[0m', '[VITE] Spawning Vite development server...\n')
 const viteCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx'
-const frontend = spawn(viteCmd, ['vite'], {
+// Normally only this laptop can open the site. --share (npm run dev:share) opens it to the
+// Wi-Fi. The API itself stays private: Vite forwards /api requests to it.
+const share = process.argv.includes('--share')
+const frontend = spawn(viteCmd, share ? ['vite', '--host', '--port', '5173', '--strictPort'] : ['vite'], {
   stdio: 'inherit',
   shell: true,
   cwd: process.cwd()
 })
+
+if (share) {
+  // Which of this laptop's addresses the network uses. UDP "connect" only looks up
+  // the route; nothing is sent.
+  const socket = createSocket('udp4')
+  const show = (address) => {
+    socket.close()
+    console.log('\x1b[32m%s\x1b[0m', address
+      ? `\n[SHARE] On another device on this Wi-Fi, open: http://${address}:5173`
+      : '\n[SHARE] No network found. Connect to the Wi-Fi, then start again.')
+    console.log('[SHARE] Anyone on this Wi-Fi can use the site, including saved runs. Use a network you trust.\n')
+  }
+  socket.on('error', () => show(null))
+  socket.connect(53, '8.8.8.8', () => show(socket.address().address))
+}
 
 // 3. Clean process termination on exit (Ctrl+C)
 let exiting = false

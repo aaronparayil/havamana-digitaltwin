@@ -14,9 +14,10 @@ echo   HavaMana - Climate Digital Twin
 echo   --------------------------------
 echo.
 
-rem Python with the backend packages: the project venv first, then PATH.
+rem Python with the backend packages: HAVAMANA_PYTHON, then the project venv, then PATH.
 set "PY="
-if exist "..\.venv\Scripts\python.exe" set "PY=..\.venv\Scripts\python.exe"
+if defined HAVAMANA_PYTHON set "PY=%HAVAMANA_PYTHON%"
+if not defined PY if exist "..\.venv\Scripts\python.exe" set "PY=..\.venv\Scripts\python.exe"
 if not defined PY if exist ".venv\Scripts\python.exe" set "PY=.venv\Scripts\python.exe"
 if not defined PY set "PY=python"
 

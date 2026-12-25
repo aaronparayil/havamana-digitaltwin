@@ -19,7 +19,8 @@ See [docs/what-if-validation.md](docs/what-if-validation.md) for the check on th
 
 ## Run locally
 
-Requirements: Node 18+, and Python 3.9–3.11 with the packages in `backend/requirements.txt`.
+Requirements: Node 22.12 or newer, and Python 3.11 with the packages in `backend/requirements.txt`.
+Setting up a new computer? See [Run it on another laptop](#run-it-on-another-laptop).
 
 ```bash
 npm install
@@ -35,6 +36,7 @@ full-screen (about 10 s from cold). `Stop Demo.bat` shuts both down. Before a de
 run `npm run snapshot` while online. It refreshes the saved readings the Overview globe
 falls back to if the venue has no internet. `npm run dev` automatically uses a virtualenv at `.venv`
 or `../.venv` if one exists; set `HAVAMANA_PYTHON` to point at a specific interpreter.
+`Start Demo.bat` follows the same settings.
 
 The status pill in the top bar reads **Model active** once the trained model has loaded.
 If it says *Baselines only*, the API is running without the model. Check the backend
@@ -53,6 +55,66 @@ python backend/evaluate.py     # recompute benchmark metrics and figures
 pip install -r backend/requirements-dev.txt   # once, adds pytest
 python -m pytest backend/tests                # API and What-If tests, no dataset needed
 ```
+
+## Run it on another laptop
+
+For Windows, in PowerShell. You need Git, [Node.js](https://nodejs.org) 22.12 or newer and
+[Python 3.11](https://www.python.org/downloads/). Check them with `node -v` and `py -3.11 --version`.
+
+1. Get the code. Until the work is merged into `main`, use the `abhaydev` branch:
+
+   ```powershell
+   git clone -b abhaydev https://github.com/aaronparayil/havamana-digitaltwin.git
+   cd havamana-digitaltwin
+   ```
+
+2. Install the packages. The Python ones go into a `.venv` folder inside the project:
+
+   ```powershell
+   npm install
+   py -3.11 -m venv .venv
+   .venv\Scripts\python.exe -m pip install -r backend/requirements.txt
+   ```
+
+3. Make the data folder, then copy `karnataka_climate_fused_2010_2025.nc` (about 144 MB) into it
+   from a laptop that has it. It is too big for Git. The trained model is already in the repository.
+
+   ```powershell
+   mkdir backend/data_cache
+   ```
+
+4. Start it, then open http://localhost:5173. The top bar should say **Model active**.
+
+   ```powershell
+   npm run dev
+   ```
+
+`npm run dev` finds `.venv` by itself, so you do not need `HAVAMANA_PYTHON`. Set it only to use a
+different Python, because it is used instead of `.venv`:
+
+```powershell
+$env:HAVAMANA_PYTHON="C:\path\to\python.exe"
+```
+
+Saved What-If runs stay on each laptop, in `backend/instance/havamana.db`.
+
+## Who can open the site
+
+- `npm run dev` and `Start Demo.bat`: only this laptop.
+- `npm run dev:share`: any device on the same Wi-Fi. It prints the address to open. There is no
+  login, so everyone on that Wi-Fi can also see and delete saved runs and read the project's
+  files. Use it only on a network you trust. If Windows asks, allow Node.js through the firewall.
+
+The API accepts connections only from this laptop, and the website forwards `/api` requests to it.
+Optional settings:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `HAVAMANA_PYTHON` | `.venv`, then `python` | Python that runs the backend |
+| `HAVAMANA_API_HOST` | `127.0.0.1` | Address the API listens on; `0.0.0.0` lets other devices connect to it directly |
+| `HAVAMANA_CORS_ORIGINS` | none | More websites that may call the API, separated by commas |
+| `VITE_API_URL` | none | Makes the website call an API at another address. That API must allow this site in `HAVAMANA_CORS_ORIGINS` |
+| `DATABASE_URL` | `backend/instance/havamana.db` | Database for saved runs |
 
 ## Demo walkthrough (about 5 minutes)
 

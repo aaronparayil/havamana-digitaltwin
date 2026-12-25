@@ -33,6 +33,7 @@ backend/data_cache/*.nc
 # Backend: the local SQLite database
 backend/instance/
 
-# Python bytecode
+# Python virtual environment and bytecode
+.venv/
 __pycache__/
 *.pyc

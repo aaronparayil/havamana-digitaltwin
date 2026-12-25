@@ -1,0 +1,103 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.0, pytest-9.2.0, pluggy-1.7.0 -- C:\Users\Abhay\AppData\Local\Programs\Python\Python311\python.exe
+rootdir: d:\Saber\Christ University\Semester 7\sustainnova-climate-digitwin
+plugins: anyio-4.14.1
+collecting ... collected 10 items
+
+backend/tests/test_api_access.py::test_other_websites_are_not_allowed[http://example.com] FAILED [ 10%]
+backend/tests/test_api_access.py::test_other_websites_are_not_allowed[http://localhost:3000] FAILED [ 20%]
+backend/tests/test_api_access.py::test_other_websites_are_not_allowed[https://localhost:5173] FAILED [ 30%]
+backend/tests/test_api_access.py::test_other_websites_are_not_allowed[http://localhost:5173.example.com] FAILED [ 40%]
+backend/tests/test_api_access.py::test_other_websites_are_not_allowed[null] FAILED [ 50%]
+backend/tests/test_api_access.py::test_our_own_website_is_allowed[http://localhost:5173] PASSED [ 60%]
+backend/tests/test_api_access.py::test_our_own_website_is_allowed[http://127.0.0.1:5173] PASSED [ 70%]
+backend/tests/test_api_access.py::test_another_website_cannot_save_a_run_with_a_plain_text_request FAILED [ 80%]
+backend/tests/test_api_access.py::test_by_default_only_this_laptop_can_reach_the_api FAILED [ 90%]
+backend/tests/test_api_access.py::test_host_and_extra_websites_can_be_set FAILED [100%]
+
+================================== FAILURES ===================================
+___________ test_other_websites_are_not_allowed[http://example.com] ___________
+backend\tests\test_api_access.py:19: in test_other_websites_are_not_allowed
+    assert ALLOWED not in client.get("/api/runs", headers={"Origin": origin}).headers
+E   AssertionError: assert 'Access-Control-Allow-Origin' not in Headers([('Content-Type', 'application/json'), ('Content-Length', '12'), ('Access-Control-Allow-Origin', 'http://example.com'), ('Vary', 'Origin')])
+E    +  where Headers([('Content-Type', 'application/json'), ('Content-Length', '12'), ('Access-Control-Allow-Origin', 'http://example.com'), ('Vary', 'Origin')]) = <WrapperTestResponse streamed [200 OK]>.headers
+E    +    where <WrapperTestResponse streamed [200 OK]> = get('/api/runs', headers={'Origin': 'http://example.com'})
+E    +      where get = <FlaskClient <Flask 'api.app'>>.get
+_________ test_other_websites_are_not_allowed[http://localhost:3000] __________
+backend\tests\test_api_access.py:19: in test_other_websites_are_not_allowed
+    assert ALLOWED not in client.get("/api/runs", headers={"Origin": origin}).headers
+E   AssertionError: assert 'Access-Control-Allow-Origin' not in Headers([('Content-Type', 'application/json'), ('Content-Length', '12'), ('Access-Control-Allow-Origin', 'http://localhost:3000'), ('Vary', 'Origin')])
+E    +  where Headers([('Content-Type', 'application/json'), ('Content-Length', '12'), ('Access-Control-Allow-Origin', 'http://localhost:3000'), ('Vary', 'Origin')]) = <WrapperTestResponse streamed [200 OK]>.headers
+E    +    where <WrapperTestResponse streamed [200 OK]> = get('/api/runs', headers={'Origin': 'http://localhost:3000'})
+E    +      where get = <FlaskClient <Flask 'api.app'>>.get
+_________ test_other_websites_are_not_allowed[https://localhost:5173] _________
+backend\tests\test_api_access.py:19: in test_other_websites_are_not_allowed
+    assert ALLOWED not in client.get("/api/runs", headers={"Origin": origin}).headers
+E   AssertionError: assert 'Access-Control-Allow-Origin' not in Headers([('Content-Type', 'application/json'), ('Content-Length', '12'), ('Access-Control-Allow-Origin', 'https://localhost:5173'), ('Vary', 'Origin')])
+E    +  where Headers([('Content-Type', 'application/json'), ('Content-Length', '12'), ('Access-Control-Allow-Origin', 'https://localhost:5173'), ('Vary', 'Origin')]) = <WrapperTestResponse streamed [200 OK]>.headers
+E    +    where <WrapperTestResponse streamed [200 OK]> = get('/api/runs', headers={'Origin': 'https://localhost:5173'})
+E    +      where get = <FlaskClient <Flask 'api.app'>>.get
+___ test_other_websites_are_not_allowed[http://localhost:5173.example.com] ____
+backend\tests\test_api_access.py:19: in test_other_websites_are_not_allowed
+    assert ALLOWED not in client.get("/api/runs", headers={"Origin": origin}).headers
+E   AssertionError: assert 'Access-Control-Allow-Origin' not in Headers([('Content-Type', 'application/json'), ('Content-Length', '12'), ('Access-Control-Allow-Origin', 'http://localhost:5173.example.com'), ('Vary', 'Origin')])
+E    +  where Headers([('Content-Type', 'application/json'), ('Content-Length', '12'), ('Access-Control-Allow-Origin', 'http://localhost:5173.example.com'), ('Vary', 'Origin')]) = <WrapperTestResponse streamed [200 OK]>.headers
+E    +    where <WrapperTestResponse streamed [200 OK]> = get('/api/runs', headers={'Origin': 'http://localhost:5173.example.com'})
+E    +      where get = <FlaskClient <Flask 'api.app'>>.get
+__________________ test_other_websites_are_not_allowed[null] __________________
+backend\tests\test_api_access.py:19: in test_other_websites_are_not_allowed
+    assert ALLOWED not in client.get("/api/runs", headers={"Origin": origin}).headers
+E   AssertionError: assert 'Access-Control-Allow-Origin' not in Headers([('Content-Type', 'application/json'), ('Content-Length', '12'), ('Access-Control-Allow-Origin', 'null'), ('Vary', 'Origin')])
+E    +  where Headers([('Content-Type', 'application/json'), ('Content-Length', '12'), ('Access-Control-Allow-Origin', 'null'), ('Vary', 'Origin')]) = <WrapperTestResponse streamed [200 OK]>.headers
+E    +    where <WrapperTestResponse streamed [200 OK]> = get('/api/runs', headers={'Origin': 'null'})
+E    +      where get = <FlaskClient <Flask 'api.app'>>.get
+______ test_another_website_cannot_save_a_run_with_a_plain_text_request _______
+backend\tests\test_api_access.py:33: in test_another_website_cannot_save_a_run_with_a_plain_text_request
+    assert res.status_code == 400
+E   assert 201 == 400
+E    +  where 201 = <WrapperTestResponse streamed [201 CREATED]>.status_code
+_____________ test_by_default_only_this_laptop_can_reach_the_api ______________
+backend\tests\test_api_access.py:47: in test_by_default_only_this_laptop_can_reach_the_api
+    assert settings() == ["127.0.0.1", "http://localhost:5173", "http://127.0.0.1:5173"]
+E   AssertionError: assert [] == ['127.0.0.1',...7.0.0.1:5173']
+E     
+E     Right contains 3 more items, first extra item: '127.0.0.1'
+E     
+E     Full diff: (-: missing in left side, +: extra in left side)
+E     + []
+E     - [
+E     -     '127.0.0.1',...
+E     
+E     ...Full output truncated, use '-vv' to show
+___________________ test_host_and_extra_websites_can_be_set ___________________
+backend\tests\test_api_access.py:51: in test_host_and_extra_websites_can_be_set
+    assert settings(HAVAMANA_API_HOST="0.0.0.0", HAVAMANA_CORS_ORIGINS="http://a.test:1, http://b.test,") == [
+E   AssertionError: assert [] == ['0.0.0.0', '...ttp://b.test']
+E     
+E     Right contains 5 more items, first extra item: '0.0.0.0'
+E     
+E     Full diff: (-: missing in left side, +: extra in left side)
+E     + []
+E     - [
+E     -     '0.0.0.0',...
+E     
+E     ...Full output truncated, use '-vv' to show
+============================== warnings summary ===============================
+C:\Users\Abhay\AppData\Local\Programs\Python\Python311\Lib\site-packages\anyio\pytest_plugin.py:14
+  C:\Users\Abhay\AppData\Local\Programs\Python\Python311\Lib\site-packages\anyio\pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED backend/tests/test_api_access.py::test_other_websites_are_not_allowed[http://example.com]
+FAILED backend/tests/test_api_access.py::test_other_websites_are_not_allowed[http://localhost:3000]
+FAILED backend/tests/test_api_access.py::test_other_websites_are_not_allowed[https://localhost:5173]
+FAILED backend/tests/test_api_access.py::test_other_websites_are_not_allowed[http://localhost:5173.example.com]
+FAILED backend/tests/test_api_access.py::test_other_websites_are_not_allowed[null]
+FAILED backend/tests/test_api_access.py::test_another_website_cannot_save_a_run_with_a_plain_text_request
+FAILED backend/tests/test_api_access.py::test_by_default_only_this_laptop_can_reach_the_api
+FAILED backend/tests/test_api_access.py::test_host_and_extra_websites_can_be_set
+=================== 8 failed, 2 passed, 1 warning in 1.94s ====================
