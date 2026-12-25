@@ -1,9 +1,11 @@
 import json
+from datetime import date
 import numpy as np
 import pandas as pd
 import tensorflow as tf
 from flask import Flask, jsonify, request
 from flask_cors import CORS
+from sqlalchemy.exc import InterfaceError, OperationalError, UnboundExecutionError
 from pathlib import Path
 from typing import Dict, Any, Optional
 
@@ -518,30 +520,37 @@ def on_demand_predict():
     return jsonify({"error": "Please provide either 'date' or 'sequence' in JSON payload"}), 400
 
 
-@app.route("/api/what-if", methods=["POST"])
-def run_what_if():
-    """
-    Runs the model twice, on the recorded 30-day window and on a changed copy, and
-    returns both forecasts and their difference.
-    JSON body: {"start_date": "YYYY-MM-DD", "rainfall_change_pct": -50..50, "temperature_change_c": -3..3}
-    """
-    # No baseline fallback here: a What-If answer must come from the trained model.
-    if MODEL is None or NORMALIZED_TENSOR is None or TRAINING_LIMITS is None:
-        return jsonify({"error": "The trained model and dataset are not loaded"}), 503
+class ModelNotLoaded(Exception):
+    """The trained model or the dataset is missing."""
 
+
+@app.errorhandler(ModelNotLoaded)
+def model_not_loaded(_error):
+    return jsonify({"error": "The trained model and dataset are not loaded"}), 503
+
+
+def read_json_object() -> Dict[str, Any]:
     payload = request.get_json(force=True, silent=True)
     if not isinstance(payload, dict):
-        return jsonify({"error": "Send a JSON object with start_date, rainfall_change_pct and temperature_change_c"}), 400
+        raise ValueError("Send a JSON object with start_date, rainfall_change_pct and temperature_change_c")
+    return payload
 
-    try:
-        start = parse_start_date(payload.get("start_date"), "start_date", DATES[config.SEQ_LEN_IN], today())
-        rain_pct = what_if.parse_change(
-            payload.get("rainfall_change_pct"), "rainfall_change_pct", what_if.RAINFALL_CHANGE_LIMITS)
-        temp_c = what_if.parse_change(
-            payload.get("temperature_change_c"), "temperature_change_c", what_if.TEMPERATURE_CHANGE_LIMITS)
-    except ValueError as e:
-        return jsonify({"error": str(e)}), 400
 
+def read_what_if_inputs(payload: Dict[str, Any]):
+    """Checks the date and slider values for /api/what-if and /api/runs. Raises ValueError if one is bad."""
+    # No baseline fallback here: a What-If answer must come from the trained model.
+    if MODEL is None or NORMALIZED_TENSOR is None or TRAINING_LIMITS is None:
+        raise ModelNotLoaded
+    start = parse_start_date(payload.get("start_date"), "start_date", DATES[config.SEQ_LEN_IN], today())
+    rain_pct = what_if.parse_change(
+        payload.get("rainfall_change_pct"), "rainfall_change_pct", what_if.RAINFALL_CHANGE_LIMITS)
+    temp_c = what_if.parse_change(
+        payload.get("temperature_change_c"), "temperature_change_c", what_if.TEMPERATURE_CHANGE_LIMITS)
+    return start, rain_pct, temp_c
+
+
+def calculate_what_if(start: pd.Timestamp, rain_pct: float, temp_c: float) -> Dict[str, Any]:
+    """Runs the model on the recorded 30-day window and on a changed copy, and compares the forecasts."""
     # Same window choice as /api/forecast/date, so "original" matches the Model page.
     is_recorded = start in DATES
     if is_recorded:
@@ -564,7 +573,7 @@ def run_what_if():
     result = what_if.build_comparison(
         forecast(window), forecast(changed_window), LAND_MASK, forecast_dates, KARNATAKA_CITIES)
 
-    return jsonify({
+    return {
         "start_date": start.strftime("%Y-%m-%d"),
         "horizon_days": config.SEQ_LEN_OUT,
         "rainfall_change_pct": rain_pct,
@@ -577,7 +586,90 @@ def run_what_if():
         },
         "capping": capping,
         **result,
-    })
+    }
+
+
+@app.route("/api/what-if", methods=["POST"])
+def run_what_if():
+    """
+    Returns the original and changed forecasts and their difference. Saves nothing.
+    JSON body: {"start_date": "YYYY-MM-DD", "rainfall_change_pct": -50..50, "temperature_change_c": -3..3}
+    """
+    try:
+        inputs = read_what_if_inputs(read_json_object())
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify(calculate_what_if(*inputs))
+
+
+# ---------------------------------------------------------------- saved runs
+
+@app.errorhandler(UnboundExecutionError)  # it could not be opened at startup
+@app.errorhandler(OperationalError)       # it stopped working later
+@app.errorhandler(InterfaceError)
+def database_unavailable(error):
+    print(f"[API Error]: Database: {error}")
+    return jsonify({"error": "The database is not available, so saved runs cannot be used. Forecasts still work."}), 503
+
+
+# Larger ids than this do not fit an INTEGER column, so they get a 404 like any other missing run.
+RUN_URL = "/api/runs/<int:run_id>"
+MAX_ID = 2**31 - 1
+
+
+def run_not_found(run_id: int):
+    return jsonify({"error": f"There is no saved run {run_id}"}), 404
+
+
+@app.route("/api/runs", methods=["POST"])
+def create_run():
+    """
+    Saves a What-If run. JSON body: the same as /api/what-if, plus an optional "name".
+    Only those four values are read. The results are calculated here, so a browser cannot send its own.
+    """
+    try:
+        payload = read_json_object()
+        name = database.clean_name(payload.get("name"))
+        start, rain_pct, temp_c = read_what_if_inputs(payload)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+
+    result = calculate_what_if(start, rain_pct, temp_c)
+    window = result["input_window"]
+    saved = database.save_run(
+        name=name,
+        start_date=start.date(),
+        rainfall_change_pct=rain_pct,
+        temperature_change_c=temp_c,
+        input_start=date.fromisoformat(window["start"]),
+        input_end=date.fromisoformat(window["end"]),
+        results={
+            var: {
+                "mean_change": result["mean_difference"][var]["all_days"],
+                "capped_count": result["capping"][var]["capped_count"],
+            } for var in config.CHANNELS
+        },
+    )
+    return jsonify(saved), 201
+
+
+@app.route("/api/runs", methods=["GET"])
+def list_runs():
+    """All saved runs, newest first."""
+    return jsonify({"runs": database.list_runs()})
+
+
+@app.route(RUN_URL, methods=["GET"])
+def get_run(run_id):
+    run = database.get_run(run_id) if run_id <= MAX_ID else None
+    return jsonify(run) if run else run_not_found(run_id)
+
+
+@app.route(RUN_URL, methods=["DELETE"])
+def delete_run(run_id):
+    if run_id > MAX_ID or not database.delete_run(run_id):
+        return run_not_found(run_id)
+    return "", 204
 
 
 if __name__ == "__main__":

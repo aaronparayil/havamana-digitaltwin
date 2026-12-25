@@ -11,20 +11,38 @@ means changing DATABASE_URL, not this code.
 import os
 from datetime import date, datetime, timezone
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
-from sqlalchemy import CheckConstraint, Double, ForeignKey, String, UniqueConstraint, create_engine, event
+from sqlalchemy import CheckConstraint, Double, ForeignKey, String, UniqueConstraint, create_engine, event, select
 from sqlalchemy.engine import Engine
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker, validates
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, selectinload, sessionmaker, validates
 
 DEFAULT_PATH = Path(__file__).resolve().parent / "instance" / "havamana.db"
 NAME_MAX_LENGTH = 80
+VARIABLES = ("rainfall", "tmax", "tmin")
 
 
 def utc_now() -> datetime:
     """The time in UTC, to the second. Stored without a timezone label, because
     SQLite and MySQL would drop it."""
     return datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+
+
+def clean_name(name: Any) -> Optional[str]:
+    """Trims a run's name; an empty one becomes None. Raises ValueError if it cannot be saved."""
+    if name is None:
+        return None
+    if not isinstance(name, str):
+        raise ValueError("name must be text")
+    name = name.strip()
+    # Checked here because SQLite does not enforce the column's length.
+    if len(name) > NAME_MAX_LENGTH:
+        raise ValueError(f"name must be at most {NAME_MAX_LENGTH} characters")
+    try:
+        name.encode("utf-8")  # half of an emoji is valid JSON but cannot be stored
+    except UnicodeEncodeError:
+        raise ValueError("name contains a character that cannot be saved") from None
+    return name or None
 
 
 class Base(DeclarativeBase):
@@ -51,10 +69,23 @@ class WhatIfRun(Base):
 
     @validates("name")
     def _check_name(self, _key, name):
-        # SQLite does not enforce String(80), so it is checked here.
-        if name is not None and len(name) > NAME_MAX_LENGTH:
-            raise ValueError(f"name must be at most {NAME_MAX_LENGTH} characters")
-        return name
+        return clean_name(name)
+
+    def to_dict(self) -> Dict[str, Any]:
+        """The run as the API returns it."""
+        return {
+            "id": self.id,
+            "name": self.name,
+            "created_at": self.created_at.isoformat() + "Z",  # Z means UTC
+            "start_date": self.start_date.isoformat(),
+            "rainfall_change_pct": self.rainfall_change_pct,
+            "temperature_change_c": self.temperature_change_c,
+            "input_start": self.input_start.isoformat(),
+            "input_end": self.input_end.isoformat(),
+            "results": {
+                r.variable: {"mean_change": r.mean_change, "capped_count": r.capped_count} for r in self.results
+            },
+        }
 
 
 class RunResult(Base):
@@ -99,3 +130,40 @@ def init_db(url: Optional[str] = None) -> Engine:
     Base.metadata.create_all(engine)
     Session.configure(bind=engine)
     return engine
+
+
+def save_run(results: Dict[str, Dict[str, Any]], **run) -> Dict[str, Any]:
+    """Saves one run and its three results together, and returns the saved run."""
+    if set(results) != set(VARIABLES):
+        raise ValueError("a run needs exactly three results: rainfall, tmax and tmin")
+    with Session.begin() as session:
+        saved = WhatIfRun(**run, results=[RunResult(variable=v, **results[v]) for v in VARIABLES])
+        session.add(saved)
+        session.flush()  # sends the rows, which fills in the id and the saved time
+        return saved.to_dict()
+
+
+def list_runs() -> List[Dict[str, Any]]:
+    """Every saved run, newest first."""
+    # selectinload fetches the results of all runs in one extra query, not one per run.
+    query = (select(WhatIfRun).options(selectinload(WhatIfRun.results))
+             .order_by(WhatIfRun.created_at.desc(), WhatIfRun.id.desc()))
+    with Session() as session:
+        return [run.to_dict() for run in session.scalars(query)]
+
+
+def get_run(run_id: int) -> Optional[Dict[str, Any]]:
+    """One saved run, or None if there is no such run."""
+    with Session() as session:
+        run = session.get(WhatIfRun, run_id)
+        return run.to_dict() if run else None
+
+
+def delete_run(run_id: int) -> bool:
+    """Deletes a run and its results. Returns False if there is no such run."""
+    with Session.begin() as session:
+        run = session.get(WhatIfRun, run_id)
+        if run is None:
+            return False
+        session.delete(run)
+        return True
