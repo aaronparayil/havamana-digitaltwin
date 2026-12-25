@@ -26,6 +26,7 @@ preprocessor.prepare_full_pipeline = _no_real_data
 from api import app as api_app  # noqa: E402
 preprocessor.prepare_full_pipeline = _real_pipeline
 
+import database  # noqa: E402
 import what_if  # noqa: E402
 from models.baselines import ClimatologyBaseline  # noqa: E402
 
@@ -78,6 +79,15 @@ def climatology(dataset):
     model = ClimatologyBaseline()
     model.fit(data, dates, config.TRAIN_YEARS)
     return model
+
+
+@pytest.fixture
+def db(tmp_path):
+    """An empty database in a temporary folder. Tests never open the real one."""
+    engine = database.init_db(f"sqlite:///{(tmp_path / 'test.db').as_posix()}")
+    yield engine
+    engine.dispose()
+    database.Session.configure(bind=None)
 
 
 @pytest.fixture

@@ -15,6 +15,7 @@ from data_pipeline.sequence_builder import create_sliding_sequences
 from data_pipeline.calendar_features import encode_day_of_year
 from models.convlstm_model import load_trained_model
 from models.baselines import PersistenceBaseline, ClimatologyBaseline, LinearTrendBaseline
+import database
 import what_if
 from start_dates import latest_start_date, parse_start_date
 
@@ -580,5 +581,11 @@ def run_what_if():
 
 
 if __name__ == "__main__":
+    # Here and not at import, so that the tests never open the real database.
+    try:
+        print(f"[API]: Database ready at {database.init_db().url}")  # hides any password
+    except Exception as e:
+        # Forecasts do not need the database, so keep going without it.
+        print(f"[API Error]: Could not open the database: {e}")
     print(f"Starting HavaMana Flask API on {config.API_HOST}:{config.API_PORT}...")
     app.run(host=config.API_HOST, port=config.API_PORT, debug=False)

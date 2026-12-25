@@ -27,7 +27,12 @@ data/**/*.grd
 *.sln
 *.sw?
 
-# Backend: generated caches and Python bytecode
+# Backend: generated caches
 backend/data_cache/*.nc
+
+# Backend: the local SQLite database
+backend/instance/
+
+# Python bytecode
 __pycache__/
 *.pyc
