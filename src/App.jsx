@@ -9,6 +9,7 @@ import { ModelSimulation } from './pages/ModelSimulation'
 import { Comparisons } from './pages/Comparisons'
 import { Scenarios } from './pages/Scenarios'
 import { History } from './pages/History'
+import { NotFound } from './pages/NotFound'
 import './App.css'
 
 // Browser-tab titles, so a presenter with several tabs open can find each page.
@@ -27,7 +28,9 @@ function App() {
   // New page: start at the top and name the tab after it.
   useEffect(() => {
     window.scrollTo(0, 0)
-    document.title = `${TITLES[pathname] ?? 'HavaMana'} · HavaMana`
+    // The router also accepts /History and /history/, so match those too.
+    const page = pathname.toLowerCase().replace(/\/+$/, '') || '/'
+    document.title = `${TITLES[page] ?? 'Page not found'} · HavaMana`
   }, [pathname])
 
   /* The model-service light. It was once hardcoded to "active" with a green
@@ -62,6 +65,7 @@ function App() {
           <Route path="/comparisons" element={<Comparisons />} />
           <Route path="/scenarios" element={<Scenarios latestDate={health.latestStartDate} />} />
           <Route path="/history" element={<History />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
         </ErrorBoundary>
       </main>
