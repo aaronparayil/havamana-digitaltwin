@@ -120,3 +120,14 @@ that test.
 | TC-65 | What-If | Double-click **Save run** | Only one run is saved | One run was saved | Pass | Claude, observed by Abhay | 26 Dec 2026 |
 | TC-66 | What-If | Press **Run**, then move a slider while the model is running | The results match the inputs that were run, and the page asks for a new run | Results were for the run inputs, and the page said to press **Run** again | Pass | Claude, observed by Abhay | 26 Dec 2026 |
 | TC-67 | History | Save a very long name that contains HTML | Cut to 80 characters, shown as plain text, and the page does not run off the side | As expected | Pass | Claude, observed by Abhay | 26 Dec 2026 |
+
+## Retests after the fixes of 26 December 2026
+
+| ID | Page | Steps | Expected result | Actual result | Pass/Fail | Tester | Date |
+|---|---|---|---|---|---|---|---|
+| TC-68 | Any page (retest of TC-64) | Open an address that does not exist, such as `/nonsense`. Then press **Go to Overview** | "Page not found" with the address. The button opens Overview | | | | |
+| TC-69 | Any page (retest of TC-03) | Press Ctrl+K, type `saved`, and look at the result. Then click it | The result fills the width of the list, with no grey box or raised border, and is easy to read. History opens | | | | |
+| TC-70 | Any page (retest of TC-06) | Make the window about 390 px wide, and open the menu button | The menu background is solid, and no page text shows through it | | | | |
+| TC-71 | Any page (retest of TC-04) | Press **Tour**, then **Next** until the end | 16 steps. Step 14 opens What-If and step 15 opens History. The last button says "Finish" | | | | |
+| TC-72 | Start Demo.bat (retest of TC-60) | Stop the app and leave Chrome open. Double-click `Start Demo.bat`, then press F11 twice | The site opens full-screen, and the top bar says "Model active". F11 changes to a window, then back to full screen. Your own Chrome tabs stay open | | | | |
+| TC-73 | Stop Demo.bat (retest of TC-61) | After TC-72, double-click `Stop Demo.bat` | The "HavaMana API" and "HavaMana site" windows close, and no other window closes. The site no longer opens after a reload | | | | |
