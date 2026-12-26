@@ -11,7 +11,7 @@ export const TOUR_STEPS = [
     route: '/',
     target: '[data-tour="nav"]',
     title: 'Welcome to HavaMana',
-    body: 'A digital twin of Karnataka’s climate. These four tabs are the whole site, and this tour takes about a minute. Use → and ← to move, Esc to leave.',
+    body: 'A digital twin of Karnataka’s climate. These tabs are the whole site, and this tour takes about a minute. Use → and ← to move, Esc to leave.',
   },
   {
     route: '/',
@@ -90,9 +90,16 @@ export const TOUR_STEPS = [
     body: 'Error by days ahead. Every forecast gets worse further out; what matters is which line stays lowest, and for how long.',
   },
   {
-    target: '[data-tour="nav-whatif"]',
+    route: '/scenarios',
+    target: '[data-tour="whatif"]',
     title: 'Try it yourself: What-If',
-    body: 'Change the recorded rain or temperature the model reads, and see how its 14-day forecast responds.',
+    body: 'Change the recorded rain or temperature the model reads, and see how its 14-day forecast responds. Save run keeps the result.',
+  },
+  {
+    route: '/history',
+    target: '[data-tour="history"]',
+    title: 'Your saved runs',
+    body: 'Every What-If run you save is listed here. View one again with its maps, or open it in What-If to change it.',
   },
   {
     target: '[data-tour="tour-btn"]',

@@ -141,7 +141,7 @@ Optional settings:
 
 Presenter tips:
 
-- **Guided tour:** the **Tour** button in the top bar runs a 15-step spotlight walkthrough of
+- **Guided tour:** the **Tour** button in the top bar runs a 16-step spotlight walkthrough of
   the whole site (it changes pages and opens the heatwave replay by itself). First-time
   visitors are offered it automatically. Use → / ← / Esc. Edit the steps in
   `src/components/tourSteps.js`; targets are `data-tour="..."` attributes in the markup.

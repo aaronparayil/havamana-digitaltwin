@@ -48,7 +48,7 @@ export function History() {
 
   return (
     <div className="sim-wrap">
-      <section className="sim-header">
+      <section className="sim-header" data-tour="history">
         <div>
           <h1 className="sim-title">History</h1>
           <p className="sim-subtitle">

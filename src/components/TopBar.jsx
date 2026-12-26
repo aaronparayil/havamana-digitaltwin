@@ -50,7 +50,6 @@ export function TopBar({ status }) {
             to={to}
             end={end}
             viewTransition
-            data-tour={to === '/scenarios' ? 'nav-whatif' : undefined}
             className={({ isActive }) => `topnav-link ${isActive ? 'active' : ''}`}
             onClick={() => setMenuOpen(false)}
           >

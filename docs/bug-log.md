@@ -36,6 +36,14 @@ Entries BUG-01 to BUG-06 were written on 24 December 2026 from the September com
 | BUG-24 | Search results looked like unstyled buttons | Press Ctrl+K and type `saved` (TC-03) | A full-width row in the site's style | A grey box, 197 px wide in a 598 px list, with hard-to-read text | The results are buttons, and the style did not remove the browser's own button look | Full width, no background, no default border, and left-aligned text | No automated test. Evidence: [before](evidence/bug24-before-page.png), [after](evidence/bug24-after-page.png) | "Style search results as full-width rows" |
 | BUG-25 | The phone menu was see-through | At 390 px width, open the menu (TC-06) | Only the menu can be read | Page text showed behind the menu items | The menu used a background that is only 72% solid | A solid background | No automated test. Evidence: [before](evidence/bug25-before-page.png), [after](evidence/bug25-after-page.png) | "Give the phone menu a solid background" |
 
+## Improvements
+
+Changes that were not bugs.
+
+| Change | Before | After | Test | Commit |
+|---|---|---|---|---|
+| The tour visits What-If and History (TC-04) | 15 steps. The What-If step stayed on the Comparisons page, and History had no step | 16 steps. Both pages open during the tour | `src/components/tourSteps.test.js` checks that the tour opens every page in the menu | "Open What-If and History in the tour" |
+
 ## Open
 
 None known.

@@ -177,7 +177,7 @@ export function Scenarios({ latestDate }) {
         Shows how the model responds to changed inputs. It is not a climate change prediction.
       </div>
 
-      <section className="sim-controls-bar whatif-controls" aria-label="What-If inputs">
+      <section className="sim-controls-bar whatif-controls" aria-label="What-If inputs" data-tour="whatif">
         <div className="whatif-date">
           <span className="control-label">Forecast start date</span>
           <DatePicker
