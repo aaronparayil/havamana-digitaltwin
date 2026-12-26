@@ -113,9 +113,13 @@
   justify-content: space-between;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-5);
+  /* These are buttons, so remove the browser's own width, grey and border. */
+  width: 100%;
+  background: none;
+  border: 0;
   border-bottom: 1px solid var(--line-faint);
-  text-decoration: none;
+  padding: var(--space-3) var(--space-5);
+  text-align: left;
   color: inherit;
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease);
