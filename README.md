@@ -34,7 +34,8 @@ Then open http://localhost:5173.
 
 **On Windows, for a demo:** double-click `Start Demo.bat`. It starts the API and the site in
 two minimised windows, waits until the model is loaded, warms it up, and opens Chrome
-full-screen (about 10 s from cold). `Stop Demo.bat` shuts both down. Before a demo day,
+full-screen (about 10 s from cold), in a separate Chrome with its own profile, so your own tabs
+are not touched. F11 leaves or enters full screen. `Stop Demo.bat` shuts both down. Before a demo day,
 run `npm run snapshot` while online. It refreshes the saved readings the Overview globe
 falls back to if the venue has no internet. `npm run dev` automatically uses a virtualenv at `.venv`
 or `../.venv` if one exists; set `HAVAMANA_PYTHON` to point at a specific interpreter.

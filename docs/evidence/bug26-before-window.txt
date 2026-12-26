@@ -1,0 +1,5 @@
+﻿Date: 26 Dec 2026, 13:56:31
+Screen: 1920x1080
+Chrome programs running before Start Demo.bat: 1
+Chrome programs running after: 1
+Demo window: windowed, 1318x1002: Live conditions · HavaMana - Google Chrome

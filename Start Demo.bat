@@ -84,8 +84,14 @@ rem ---- 5. open it ----------------------------------------------------------
 if defined HAVAMANA_NO_BROWSER goto opened
 set "CHROME=%ProgramFiles%\Google\Chrome\Application\chrome.exe"
 if not exist "%CHROME%" set "CHROME=%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe"
+rem A Chrome that is already open ignores --start-fullscreen. A profile folder used only
+rem for the demo makes Windows start a separate Chrome, which does open full-screen.
+rem For the same reason, close a demo window left from last time. Your own Chrome uses
+rem another profile, so it is never closed.
+set "PROFILE=%LOCALAPPDATA%\HavaMana\demo-chrome"
+if exist "%PROFILE%" powershell -NoProfile -Command "$old = Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'chrome.exe' -and $_.CommandLine -notmatch '--type=' -and $_.CommandLine -like '*HavaMana\demo-chrome*' }; foreach ($o in $old) { $p = Get-Process -Id $o.ProcessId -ErrorAction SilentlyContinue; for ($i = 0; $p -and -not $p.HasExited -and $i -lt 20; $i++) { $p.Refresh(); [void]$p.CloseMainWindow(); Start-Sleep -Milliseconds 300 } }"
 if exist "%CHROME%" (
-  start "" "%CHROME%" --new-window --start-fullscreen http://localhost:5173/
+  start "" "%CHROME%" --user-data-dir="%PROFILE%" --no-first-run --no-default-browser-check --new-window --start-fullscreen http://localhost:5173/
 ) else (
   start "" http://localhost:5173/
 )
