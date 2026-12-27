@@ -251,17 +251,11 @@ def test_predict_rejects_bad_input(client, body):
     assert res.status_code == 400 and res.get_json()["error"]
 
 
-# Known bugs, not fixed yet. strict=True makes these tests fail once the bug is fixed,
-# as a reminder to remove the mark.
-known_bug = pytest.mark.xfail(strict=True, raises=AssertionError, reason="known bug, see the bug log")
-
-
 @pytest.mark.parametrize("body", [5, "date", ["date"]])
 def test_predict_rejects_json_that_is_not_an_object(client, body):
     assert client.post("/api/predict", json=body).status_code == 400
 
 
-@known_bug
 def test_predict_rejects_values_that_are_not_numbers(client):
     bad = sequence()
     bad[-1][0][0][0] = float("nan")

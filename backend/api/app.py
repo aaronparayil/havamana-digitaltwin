@@ -491,6 +491,10 @@ def on_demand_predict():
     if "sequence" in payload:
         try:
             seq_array = np.array(payload["sequence"], dtype=np.float32)
+            # One NaN or infinity spreads through the whole forecast. This also catches null and
+            # numbers too big for float32, which numpy turns into NaN and infinity.
+            if not np.isfinite(seq_array).all():
+                return jsonify({"error": "sequence must contain only ordinary numbers, not NaN, infinity or null"}), 400
             # Expect shape: (30, H, W, 3) or (1, 30, H, W, 3)
             if seq_array.ndim == 4:
                 seq_array = np.expand_dims(seq_array, axis=0)

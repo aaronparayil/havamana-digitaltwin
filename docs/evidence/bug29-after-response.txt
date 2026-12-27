@@ -1,0 +1,12 @@
+POST /api/predict  sequence containing NaN
+  -> 400  {"error":"sequence must contain only ordinary numbers, not NaN, infinity or null"}
+POST /api/predict  sequence containing Infinity
+  -> 400  {"error":"sequence must contain only ordinary numbers, not NaN, infinity or null"}
+POST /api/predict  sequence containing -Infinity
+  -> 400  {"error":"sequence must contain only ordinary numbers, not NaN, infinity or null"}
+POST /api/predict  sequence containing null
+  -> 400  {"error":"sequence must contain only ordinary numbers, not NaN, infinity or null"}
+POST /api/predict  sequence containing 1e300 (too big)
+  -> 400  {"error":"sequence must contain only ordinary numbers, not NaN, infinity or null"}
+POST /api/predict  sequence containing 0.5 (normal)
+  -> 200  rainfall mean in the answer: 50.0
