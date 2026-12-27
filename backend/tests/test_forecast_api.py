@@ -256,7 +256,6 @@ def test_predict_rejects_bad_input(client, body):
 known_bug = pytest.mark.xfail(strict=True, raises=AssertionError, reason="known bug, see the bug log")
 
 
-@known_bug
 @pytest.mark.parametrize("body", [5, "date", ["date"]])
 def test_predict_rejects_json_that_is_not_an_object(client, body):
     assert client.post("/api/predict", json=body).status_code == 400

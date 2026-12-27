@@ -1,0 +1,8 @@
+POST /api/predict  5
+  -> 500  <!doctype html>
+POST /api/predict  "date"
+  -> 500  <!doctype html>
+POST /api/predict  ["date"]
+  -> 500  <!doctype html>
+POST /api/predict  [1, 2]
+  -> 400  {"error":"Please provide either 'date' or 'sequence' in JSON payload"}

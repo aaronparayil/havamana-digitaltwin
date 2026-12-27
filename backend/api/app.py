@@ -481,7 +481,10 @@ def on_demand_predict():
     On-demand inference endpoint accepting custom historical sequence or parameters.
     Accepts JSON body: {"sequence": [[[...]]]} or {"date": "YYYY-MM-DD"}
     """
-    payload = request.get_json(force=True, silent=True) or {}
+    payload = request.get_json(force=True, silent=True)
+    # JSON can also be a number, a word or a list. Only an object has named fields to read.
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Send a JSON object with 'date' or 'sequence'"}), 400
     if "date" in payload:
         return forecast_from_date(payload["date"])
         
