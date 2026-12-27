@@ -1,0 +1,2 @@
+Chart title: Spatial Distribution of Mean Absolute Error (MAE) Across Karnataka (Test Set)
+Area drawn: longitude 74.0 to 78.6, latitude 11.5 to 18.5
