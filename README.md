@@ -159,7 +159,7 @@ Presenter tips:
   before it is ready show a loader and retry by themselves every few seconds, so there is
   no need to refresh.
 
-## Known limitations (stated in the app too)
+## Known limitations
 
 - The IMD record ends 31 Dec 2025. *Forecast ahead* for later dates is seeded with the
   most recent recorded 30 days from the same time of year, not live observations.
@@ -168,6 +168,11 @@ Presenter tips:
 - The model was saved with Keras 3.15. On older Keras (for example 3.10 on Python 3.9)
   the loader rebuilds the architecture and loads the weights only. This was verified to
   reproduce the published test metrics exactly.
+- The training, validation and test sets overlap slightly at the year ends. Samples are split by
+  their first forecast day, and each forecast covers 14 days. So the last 13 training samples run
+  into January 2021 (validation), and the last 13 validation samples run into January 2023 (test).
+  No training sample contains a test day, but validation was used to choose the best version of the
+  model. The effect should be small, but it has not been measured, because that needs retraining.
 
 ## Future work
 
