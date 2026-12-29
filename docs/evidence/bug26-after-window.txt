@@ -1,0 +1,9 @@
+﻿Date: 26 Dec 2026, 13:59:01
+Screen: 1920x1080
+Chrome programs running before Start Demo.bat: 1
+Chrome programs running after: 2
+Demo window: FULLSCREEN, 1920x1080: Live conditions · HavaMana - Google Chrome
+After F11 (1): windowed, 1315x998: Live conditions · HavaMana - Google Chrome
+After F11 (2): FULLSCREEN, 1920x1080: Live conditions · HavaMana - Google Chrome
+Start Demo.bat run again with the demo window still open:
+  FULLSCREEN, 1920x1080: Live conditions · HavaMana - Google Chrome

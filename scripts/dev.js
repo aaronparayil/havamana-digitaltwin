@@ -1,17 +1,21 @@
 import { spawn } from 'child_process'
+import { createSocket } from 'dgram'
 import { existsSync } from 'fs'
+import { join } from 'path'
 
-// Determine Python command for Windows / cross-platform
-const winPy311 = 'C:\\Users\\Abhay\\AppData\\Local\\Programs\\Python\\Python311\\python.exe'
-let pyCmd = 'py'
+// Pick the Python that has the backend's dependencies. A project virtualenv
+// (inside this folder or one level up) wins; otherwise fall back to PATH.
+// HAVAMANA_PYTHON overrides everything, for machines with an unusual setup.
+const isWin = process.platform === 'win32'
+const venvPython = ['.venv', '../.venv', 'venv', '../venv']
+  .map((dir) => join(process.cwd(), dir, isWin ? 'Scripts/python.exe' : 'bin/python'))
+  .find((p) => existsSync(p))
 
-if (process.platform === 'win32') {
-  if (!existsSync(winPy311)) {
-    pyCmd = 'python'
-  }
-} else {
-  pyCmd = 'python3'
-}
+const pyCmd = process.env.HAVAMANA_PYTHON
+  ? `"${process.env.HAVAMANA_PYTHON}"`
+  : venvPython
+    ? `"${venvPython}"`
+    : (isWin ? 'python' : 'python3')
 
 console.log('\x1b[36m%s\x1b[0m', '═══════════════════════════════════════════════════════════')
 console.log('\x1b[36m%s\x1b[0m', '⚡ Starting HavaMana Fullstack (Vite UI + Climate Neural API)')
@@ -28,11 +32,29 @@ const backend = spawn(pyCmd, ['-m', 'backend.api.app'], {
 // 2. Launch Vite Frontend Dev Server
 console.log('\x1b[32m%s\x1b[0m', '[VITE] Spawning Vite development server...\n')
 const viteCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx'
-const frontend = spawn(viteCmd, ['vite'], {
+// Normally only this laptop can open the site. --share (npm run dev:share) opens it to the
+// Wi-Fi. The API itself stays private: Vite forwards /api requests to it.
+const share = process.argv.includes('--share')
+const frontend = spawn(viteCmd, share ? ['vite', '--host', '--port', '5173', '--strictPort'] : ['vite'], {
   stdio: 'inherit',
   shell: true,
   cwd: process.cwd()
 })
+
+if (share) {
+  // Which of this laptop's addresses the network uses. UDP "connect" only looks up
+  // the route; nothing is sent.
+  const socket = createSocket('udp4')
+  const show = (address) => {
+    socket.close()
+    console.log('\x1b[32m%s\x1b[0m', address
+      ? `\n[SHARE] On another device on this Wi-Fi, open: http://${address}:5173`
+      : '\n[SHARE] No network found. Connect to the Wi-Fi, then start again.')
+    console.log('[SHARE] Anyone on this Wi-Fi can use the site, including saved runs. Use a network you trust.\n')
+  }
+  socket.on('error', () => show(null))
+  socket.connect(53, '8.8.8.8', () => show(socket.address().address))
+}
 
 // 3. Clean process termination on exit (Ctrl+C)
 let exiting = false

@@ -1,0 +1,12 @@
+POST /api/predict  sequence containing NaN
+  -> 200  rainfall mean in the answer: NaN
+POST /api/predict  sequence containing Infinity
+  -> 200  rainfall mean in the answer: Infinity
+POST /api/predict  sequence containing -Infinity
+  -> 200  rainfall mean in the answer: 49.951171875
+POST /api/predict  sequence containing null
+  -> 200  rainfall mean in the answer: NaN
+POST /api/predict  sequence containing 1e300 (too big)
+  -> 200  rainfall mean in the answer: Infinity
+POST /api/predict  sequence containing 0.5 (normal)
+  -> 200  rainfall mean in the answer: 50.0

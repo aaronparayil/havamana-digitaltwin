@@ -236,7 +236,7 @@
     align-items: stretch;
     gap: 2px;
     padding: var(--space-3);
-    background: var(--panel-glass);
+    background: var(--surface-1);
     border-bottom: 1px solid var(--line);
     box-shadow: var(--shadow-lg);
     display: none;
@@ -260,5 +260,30 @@
 @media (min-width: 821px) {
   .menu-button {
     display: none;
+  }
+}
+
+/* Laptop and projector widths (1366 at 125% scaling is ~1100 CSS px): the
+   Tour button made the action cluster too wide, so it steps down in two
+   stages before anything is allowed to push off the edge. */
+@media (max-width: 1240px) {
+  .search-trigger {
+    min-width: 0;
+    padding: 7px 10px;
+  }
+
+  .search-trigger kbd {
+    display: none;
+  }
+}
+
+@media (max-width: 1160px) {
+  .search-trigger-label,
+  .tour-trigger span {
+    display: none;
+  }
+
+  .tour-trigger {
+    padding: 0 10px;
   }
 }

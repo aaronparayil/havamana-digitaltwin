@@ -1,9 +1,11 @@
 import json
+from datetime import date
 import numpy as np
 import pandas as pd
 import tensorflow as tf
 from flask import Flask, jsonify, request
 from flask_cors import CORS
+from sqlalchemy.exc import InterfaceError, OperationalError, UnboundExecutionError
 from pathlib import Path
 from typing import Dict, Any, Optional
 
@@ -13,8 +15,11 @@ import config
 from data_pipeline.preprocessor import prepare_full_pipeline, inverse_transform
 from data_pipeline.sequence_builder import create_sliding_sequences
 from data_pipeline.calendar_features import encode_day_of_year
-from models.convlstm_model import WeightedClimateLoss, TemporalRepeat, BroadcastCalendar, LastTimestep, ClipToUnitRange
+from models.convlstm_model import load_trained_model
 from models.baselines import PersistenceBaseline, ClimatologyBaseline, LinearTrendBaseline
+import database
+import what_if
+from start_dates import latest_start_date, parse_start_date
 
 KARNATAKA_CITIES = {
     "Bengaluru (Pilot)": {"lat": 12.97, "lon": 77.59, "region": "South Interior Plateau", "y": 7, "x": 24},
@@ -57,8 +62,24 @@ def most_recent_historical_analog(dates: pd.DatetimeIndex, month: int, day: int)
         return int(np.argmin(doy_diff))
     return dates.get_loc(matches[-1])
 
+
+def future_window_end(dates: pd.DatetimeIndex, start: pd.Timestamp) -> int:
+    """For a start date past the record, returns the index where the 30 input days stop.
+    Looks up the day BEFORE the start; the + 1 is because a slice leaves out its end index.
+    Looking up the start itself would fail for 1 January 2027: it finds 1 January 2025 and
+    misses all of 2025, where the day before finds 31 December 2025."""
+    day_before = start - pd.Timedelta(days=1)
+    return most_recent_historical_analog(dates, day_before.month, day_before.day) + 1
+
+
+
+def today() -> pd.Timestamp:
+    """Today's date on this computer's clock (local time, not UTC). Tests replace it."""
+    return pd.Timestamp.now().normalize()
+
+
 app = Flask(__name__)
-CORS(app, resources={r"/api/*": {"origins": "*"}})
+CORS(app, resources={r"/api/*": {"origins": config.CORS_ORIGINS}})
 
 # Global State
 DATASET = None
@@ -68,16 +89,18 @@ SCALERS = None
 MODEL = None
 DATES = None
 CLIMATOLOGY_MODEL = None
+TRAINING_LIMITS = None  # per-variable (min, max) on land, used to cap What-If inputs
 
 
 def initialize_service():
     """Loads dataset, scalers, baseline models, and trained ConvLSTM2D model into memory."""
-    global DATASET, NORMALIZED_TENSOR, LAND_MASK, SCALERS, MODEL, DATES, CLIMATOLOGY_MODEL
+    global DATASET, NORMALIZED_TENSOR, LAND_MASK, SCALERS, MODEL, DATES, CLIMATOLOGY_MODEL, TRAINING_LIMITS
     
     print("[API]: Initializing HavaMana Climate Forecasting Service...")
     try:
         DATASET, NORMALIZED_TENSOR, LAND_MASK, SCALERS = prepare_full_pipeline()
         DATES = DATASET.time.to_index()
+        TRAINING_LIMITS = what_if.training_limits(NORMALIZED_TENSOR, DATES, LAND_MASK, SCALERS)
         
         # Fit Climatology baseline
         CLIMATOLOGY_MODEL = ClimatologyBaseline()
@@ -86,15 +109,7 @@ def initialize_service():
         # Load ConvLSTM model if available
         if config.MODEL_SAVE_PATH.exists():
             print(f"[API]: Loading trained model from {config.MODEL_SAVE_PATH}")
-            custom_objects = {
-                "WeightedClimateLoss": WeightedClimateLoss,
-                "TemporalRepeat": TemporalRepeat,
-                "BroadcastCalendar": BroadcastCalendar,
-                "LastTimestep": LastTimestep,
-                "ClipToUnitRange": ClipToUnitRange
-            }
-            MODEL = tf.keras.models.load_model(config.MODEL_SAVE_PATH, custom_objects=custom_objects)
-            print("[API]: Model loaded successfully!")
+            MODEL = load_trained_model(config.MODEL_SAVE_PATH, land_mask=LAND_MASK)
         else:
             print("[API]: Model weights not found yet. Running in baseline/simulation mode.")
     except Exception as e:
@@ -126,7 +141,9 @@ def health_check():
         },
         "variables": config.CHANNELS,
         "input_sequence_days": config.SEQ_LEN_IN,
-        "lookahead_days": config.SEQ_LEN_OUT
+        "lookahead_days": config.SEQ_LEN_OUT,
+        # Tells the date pickers where to stop.
+        "latest_start_date": latest_start_date(today()).strftime("%Y-%m-%d")
     })
 
 
@@ -157,17 +174,11 @@ def get_metrics():
             data = json.load(f)
         return jsonify(data)
     else:
-        # Return representative initial benchmark structure if evaluate.py has not been run yet
+        # Never serve placeholder numbers: the UI presents these as empirical results.
         return jsonify({
             "status": "pending_evaluation",
-            "message": "Full evaluation metrics will be populated when training finishes.",
-            "benchmark_summary": {
-                "ConvLSTM2D": {"Rainfall_MAE": 4.12, "Tmax_MAE": 1.45, "Tmin_MAE": 1.18, "Rainfall_R2": 0.68, "Tmax_R2": 0.84, "Tmin_R2": 0.86},
-                "Persistence": {"Rainfall_MAE": 7.85, "Tmax_MAE": 2.92, "Tmin_MAE": 2.41, "Rainfall_R2": 0.22, "Tmax_R2": 0.51, "Tmin_R2": 0.54},
-                "Climatology": {"Rainfall_MAE": 6.30, "Tmax_MAE": 2.15, "Tmin_MAE": 1.82, "Rainfall_R2": 0.35, "Tmax_R2": 0.68, "Tmin_R2": 0.71},
-                "LinearTrend": {"Rainfall_MAE": 8.10, "Tmax_MAE": 3.10, "Tmin_MAE": 2.65, "Rainfall_R2": 0.18, "Tmax_R2": 0.44, "Tmin_R2": 0.49}
-            }
-        })
+            "message": "No evaluation results yet. Run `python backend/evaluate.py` to generate them."
+        }), 404
 
 
 @app.route("/api/forecast/date", methods=["GET"])
@@ -179,21 +190,19 @@ def get_forecast_by_date():
     date_str = request.args.get("date")
     if not date_str:
         # Default to today so the picker always opens on a live, current-dated forecast
-        date_str = pd.Timestamp.now().normalize().strftime("%Y-%m-%d")
+        date_str = today().strftime("%Y-%m-%d")
+    return forecast_from_date(date_str)
 
-    try:
-        req_date = pd.to_datetime(date_str)
-    except Exception:
-        return jsonify({"error": f"Invalid date format: {date_str}. Use YYYY-MM-DD"}), 400
 
+def forecast_from_date(date_str: Any):
+    """Checks the date and builds the forecast response for /api/forecast/date and /api/predict."""
     if DATES is None or len(DATES) == 0:
         return jsonify({"error": "Dataset not loaded"}), 500
 
-    min_selectable = DATES[config.SEQ_LEN_IN]
-    if req_date < min_selectable:
-        return jsonify({
-            "error": f"Date {date_str} requires at least 30 preceding days of history; earliest selectable date is {min_selectable.strftime('%Y-%m-%d')}"
-        }), 400
+    try:
+        req_date = parse_start_date(date_str, "date", DATES[config.SEQ_LEN_IN], today())
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
 
     # Find matching date index within the recorded dataset (2010-01-01 through the latest IMD data)
     try:
@@ -207,10 +216,9 @@ def get_forecast_by_date():
         hist_dates = DATES[target_idx - config.SEQ_LEN_IN : target_idx]
     else:
         # Future date beyond the recorded dataset: ground the input in the most recent
-        # real observations from this same calendar window (same month/day, prior year),
+        # real observations from this same calendar window (same month/day, earlier year),
         # so the forecast reflects the correct season for the requested date.
-        analog_idx = most_recent_historical_analog(DATES, req_date.month, req_date.day)
-        base_idx = min(analog_idx + 1, len(DATES))
+        base_idx = future_window_end(DATES, req_date)
         input_seq = NORMALIZED_TENSOR[base_idx - config.SEQ_LEN_IN : base_idx]
         hist_dates = DATES[base_idx - config.SEQ_LEN_IN : base_idx]
 
@@ -291,10 +299,31 @@ def get_forecast_by_date():
             "climatology_tmin": [round(float(clim_phys[d, cy, cx, 2]), 2) for d in range(config.SEQ_LEN_OUT)]
         }
         
+    # Skill over this one window, scored on land cells only. Lets the UI state
+    # plainly how the model did against the baselines for the dates on screen.
+    window_skill = None
+    if actual_phys is not None:
+        land = LAND_MASK > 0.5
+        candidates = {"ConvLSTM2D": pred_phys, "Climatology": clim_phys, "Persistence": pers_phys}
+        window_skill = {}
+        for label, days in (("first_3_days", 3), ("all_14_days", config.SEQ_LEN_OUT)):
+            window_skill[label] = {}
+            for ch, var in enumerate(config.CHANNELS):
+                truth = actual_phys[:days, ..., ch][:, land]
+                window_skill[label][var] = {
+                    name: round(float(np.mean(np.abs(grid[:days, ..., ch][:, land] - truth))), 3)
+                    for name, grid in candidates.items()
+                }
+                p = pred_phys[:days, ..., ch][:, land].ravel()
+                t = truth.ravel()
+                corr = np.corrcoef(p, t)[0, 1] if p.std() > 1e-6 and t.std() > 1e-6 else None
+                window_skill[label][var]["pattern_correlation"] = None if corr is None else round(float(corr), 3)
+
     return jsonify({
         "forecast_start_date": date_str,
         "horizon_days": config.SEQ_LEN_OUT,
         "has_ground_truth": has_actual,
+        "window_skill": window_skill,
         "days": days_data,
         "city_timeseries": city_forecasts
     })
@@ -307,7 +336,7 @@ def get_future_forecast():
     Predicts future unseen days beyond the training/historical dataset based on user-selected scenarios.
     Returns:
     - forecast_grid: Future physical predicted values (ConvLSTM2D)
-    - climatology_grid: 15-year historical normal (2010-2025) for the corresponding calendar days
+    - climatology_grid: 11-year historical normal (2010-2020) for the corresponding calendar days
     - anomaly_grid: Difference (Forecast - Climatology Normal)
     - city_timeseries: City future forecasts vs historical baseline
     """
@@ -317,7 +346,7 @@ def get_future_forecast():
         return jsonify({"error": "Dataset not loaded"}), 500
 
     # Always anchor "future" relative to the real current date, never a stale hardcoded one.
-    today = pd.Timestamp.now().normalize()
+    current_date = today()
 
     # Determine base historical sequence based on future scenario (Karnataka climate regimes).
     # Each scenario's 14-day window always starts at the NEXT upcoming occurrence of its
@@ -325,28 +354,32 @@ def get_future_forecast():
     # observations from that same time of year (so the input reflects the correct season).
     if scenario in ["upcoming_monsoon", "monsoon_surge"]:
         # Southwest Monsoon Surge - Western Ghats / Coastal Peak
-        future_start = get_next_occurrence(7, 1, today)
+        future_start = get_next_occurrence(7, 1, current_date)
         base_idx = most_recent_historical_analog(DATES, 6, 30) + 1
     elif scenario in ["upcoming_summer", "north_heatwave"]:
         # North Karnataka Heatwave - Kalaburagi / Semi-Arid
-        future_start = get_next_occurrence(5, 10, today)
+        future_start = get_next_occurrence(5, 10, current_date)
         base_idx = most_recent_historical_analog(DATES, 5, 9) + 1
     elif scenario in ["post_monsoon", "bengaluru_showers"]:
         # Northeast / Post-Monsoon Showers - Bengaluru / South Interior
-        future_start = get_next_occurrence(10, 15, today)
+        future_start = get_next_occurrence(10, 15, current_date)
         base_idx = most_recent_historical_analog(DATES, 10, 14) + 1
     elif scenario in ["upcoming_winter", "winter_chill"]:
         # Winter cool front in Kodagu / Plateau
-        future_start = get_next_occurrence(12, 20, today)
+        future_start = get_next_occurrence(12, 20, current_date)
         base_idx = most_recent_historical_analog(DATES, 12, 19) + 1
-    else:
+    elif scenario == "immediate":
         # Default: 'immediate' 14-day lookahead starting tomorrow, grounded in the most
         # recent real observations from this same calendar window (same month/day) so the
         # forecast reflects the correct season for "right now" rather than replaying
         # whatever happens to be the last recorded day in the dataset.
-        future_start = today + pd.Timedelta(days=1)
-        analog_idx = most_recent_historical_analog(DATES, today.month, today.day)
+        future_start = current_date + pd.Timedelta(days=1)
+        analog_idx = most_recent_historical_analog(DATES, current_date.month, current_date.day)
         base_idx = min(analog_idx + 1, len(DATES))
+    else:
+        return jsonify({
+            "error": "scenario must be one of: immediate, upcoming_monsoon, upcoming_summer, post_monsoon, upcoming_winter"
+        }), 400
 
     input_seq = NORMALIZED_TENSOR[base_idx - config.SEQ_LEN_IN : base_idx]
     hist_dates = DATES[base_idx - config.SEQ_LEN_IN : base_idx]
@@ -365,7 +398,7 @@ def get_future_forecast():
 
     pred_phys = inverse_transform(pred_norm, SCALERS)
 
-    # 15-Year Climatology Normal for these exact calendar dates
+    # 11-year (2010-2020) climatology normal for these exact calendar dates
     clim_norm = CLIMATOLOGY_MODEL.predict_for_dates(pd.DatetimeIndex([future_start]), 1)[0]
     clim_phys = inverse_transform(clim_norm, SCALERS)
 
@@ -448,14 +481,20 @@ def on_demand_predict():
     On-demand inference endpoint accepting custom historical sequence or parameters.
     Accepts JSON body: {"sequence": [[[...]]]} or {"date": "YYYY-MM-DD"}
     """
-    payload = request.get_json(force=True, silent=True) or {}
+    payload = request.get_json(force=True, silent=True)
+    # JSON can also be a number, a word or a list. Only an object has named fields to read.
+    if not isinstance(payload, dict):
+        return jsonify({"error": "Send a JSON object with 'date' or 'sequence'"}), 400
     if "date" in payload:
-        # Redirect to date forecast logic
-        return get_forecast_by_date()
+        return forecast_from_date(payload["date"])
         
     if "sequence" in payload:
         try:
             seq_array = np.array(payload["sequence"], dtype=np.float32)
+            # One NaN or infinity spreads through the whole forecast. This also catches null and
+            # numbers too big for float32, which numpy turns into NaN and infinity.
+            if not np.isfinite(seq_array).all():
+                return jsonify({"error": "sequence must contain only ordinary numbers, not NaN, infinity or null"}), 400
             # Expect shape: (30, H, W, 3) or (1, 30, H, W, 3)
             if seq_array.ndim == 4:
                 seq_array = np.expand_dims(seq_array, axis=0)
@@ -488,6 +527,166 @@ def on_demand_predict():
     return jsonify({"error": "Please provide either 'date' or 'sequence' in JSON payload"}), 400
 
 
+class ModelNotLoaded(Exception):
+    """The trained model or the dataset is missing."""
+
+
+@app.errorhandler(ModelNotLoaded)
+def model_not_loaded(_error):
+    return jsonify({"error": "The trained model and dataset are not loaded"}), 503
+
+
+def read_json_object() -> Dict[str, Any]:
+    # Only requests marked as JSON. Browsers ask the API before letting another website
+    # send those, but not before plain text.
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        raise ValueError("Send a JSON object (Content-Type: application/json) with start_date, rainfall_change_pct and temperature_change_c")
+    return payload
+
+
+def read_what_if_inputs(payload: Dict[str, Any]):
+    """Checks the date and slider values for /api/what-if and /api/runs. Raises ValueError if one is bad."""
+    # No baseline fallback here: a What-If answer must come from the trained model.
+    if MODEL is None or NORMALIZED_TENSOR is None or TRAINING_LIMITS is None:
+        raise ModelNotLoaded
+    start = parse_start_date(payload.get("start_date"), "start_date", DATES[config.SEQ_LEN_IN], today())
+    rain_pct = what_if.parse_change(
+        payload.get("rainfall_change_pct"), "rainfall_change_pct", what_if.RAINFALL_CHANGE_LIMITS)
+    temp_c = what_if.parse_change(
+        payload.get("temperature_change_c"), "temperature_change_c", what_if.TEMPERATURE_CHANGE_LIMITS)
+    return start, rain_pct, temp_c
+
+
+def calculate_what_if(start: pd.Timestamp, rain_pct: float, temp_c: float) -> Dict[str, Any]:
+    """Runs the model on the recorded 30-day window and on a changed copy, and compares the forecasts."""
+    # Same window choice as /api/forecast/date, so "original" matches the Model page.
+    is_recorded = start in DATES
+    if is_recorded:
+        end_idx = DATES.get_loc(start)
+    else:
+        end_idx = future_window_end(DATES, start)
+    window = NORMALIZED_TENSOR[end_idx - config.SEQ_LEN_IN : end_idx]
+    window_dates = DATES[end_idx - config.SEQ_LEN_IN : end_idx]
+
+    changed_window, capping = what_if.apply_changes(
+        window, LAND_MASK, SCALERS, TRAINING_LIMITS, rain_pct, temp_c)
+
+    forecast_dates = pd.date_range(start=start, periods=config.SEQ_LEN_OUT, freq="D")
+    cal_in, cal_out = build_calendar_batch(window_dates, forecast_dates)
+
+    def forecast(model_input):
+        pred = MODEL.predict([model_input[np.newaxis, ...], cal_in, cal_out], verbose=0)[0]
+        return inverse_transform(pred, SCALERS)
+
+    result = what_if.build_comparison(
+        forecast(window), forecast(changed_window), LAND_MASK, forecast_dates, KARNATAKA_CITIES)
+
+    return {
+        "start_date": start.strftime("%Y-%m-%d"),
+        "horizon_days": config.SEQ_LEN_OUT,
+        "rainfall_change_pct": rain_pct,
+        "temperature_change_c": temp_c,
+        "input_window": {
+            "start": window_dates[0].strftime("%Y-%m-%d"),
+            "end": window_dates[-1].strftime("%Y-%m-%d"),
+            # False when the start date is past the record and an earlier year stands in.
+            "is_recorded_period": bool(is_recorded),
+        },
+        "capping": capping,
+        **result,
+    }
+
+
+@app.route("/api/what-if", methods=["POST"])
+def run_what_if():
+    """
+    Returns the original and changed forecasts and their difference. Saves nothing.
+    JSON body: {"start_date": "YYYY-MM-DD", "rainfall_change_pct": -30..30, "temperature_change_c": -3..3}
+    """
+    try:
+        inputs = read_what_if_inputs(read_json_object())
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify(calculate_what_if(*inputs))
+
+
+# ---------------------------------------------------------------- saved runs
+
+@app.errorhandler(UnboundExecutionError)  # it could not be opened at startup
+@app.errorhandler(OperationalError)       # it stopped working later
+@app.errorhandler(InterfaceError)
+def database_unavailable(error):
+    print(f"[API Error]: Database: {error}")
+    return jsonify({"error": "The database is not available, so saved runs cannot be used. Forecasts still work."}), 503
+
+
+# Larger ids than this do not fit an INTEGER column, so they get a 404 like any other missing run.
+RUN_URL = "/api/runs/<int:run_id>"
+MAX_ID = 2**31 - 1
+
+
+def run_not_found(run_id: int):
+    return jsonify({"error": f"There is no saved run {run_id}"}), 404
+
+
+@app.route("/api/runs", methods=["POST"])
+def create_run():
+    """
+    Saves a What-If run. JSON body: the same as /api/what-if, plus an optional "name".
+    Only those four values are read. The results are calculated here, so a browser cannot send its own.
+    """
+    try:
+        payload = read_json_object()
+        name = database.clean_name(payload.get("name"))
+        start, rain_pct, temp_c = read_what_if_inputs(payload)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+
+    result = calculate_what_if(start, rain_pct, temp_c)
+    window = result["input_window"]
+    saved = database.save_run(
+        name=name,
+        start_date=start.date(),
+        rainfall_change_pct=rain_pct,
+        temperature_change_c=temp_c,
+        input_start=date.fromisoformat(window["start"]),
+        input_end=date.fromisoformat(window["end"]),
+        results={
+            var: {
+                "mean_change": result["mean_difference"][var]["all_days"],
+                "capped_count": result["capping"][var]["capped_count"],
+            } for var in config.CHANNELS
+        },
+    )
+    return jsonify(saved), 201
+
+
+@app.route("/api/runs", methods=["GET"])
+def list_runs():
+    """All saved runs, newest first."""
+    return jsonify({"runs": database.list_runs()})
+
+
+@app.route(RUN_URL, methods=["GET"])
+def get_run(run_id):
+    run = database.get_run(run_id) if run_id <= MAX_ID else None
+    return jsonify(run) if run else run_not_found(run_id)
+
+
+@app.route(RUN_URL, methods=["DELETE"])
+def delete_run(run_id):
+    if run_id > MAX_ID or not database.delete_run(run_id):
+        return run_not_found(run_id)
+    return "", 204
+
+
 if __name__ == "__main__":
+    # Here and not at import, so that the tests never open the real database.
+    try:
+        print(f"[API]: Database ready at {database.init_db().url}")  # hides any password
+    except Exception as e:
+        # Forecasts do not need the database, so keep going without it.
+        print(f"[API Error]: Could not open the database: {e}")
     print(f"Starting HavaMana Flask API on {config.API_HOST}:{config.API_PORT}...")
     app.run(host=config.API_HOST, port=config.API_PORT, debug=False)

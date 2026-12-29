@@ -1,0 +1,44 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.0, pytest-9.2.0, pluggy-1.7.0
+rootdir: d:\Saber\Christ University\Semester 7\sustainnova-climate-digitwin
+plugins: anyio-4.14.1
+collected 75 items / 67 deselected / 8 selected
+
+backend\tests\test_start_dates.py FFF.....                               [100%]
+
+================================== FAILURES ===================================
+____________ test_future_date_uses_the_30_days_before_it[what_if] _____________
+backend\tests\test_start_dates.py:68: in test_future_date_uses_the_30_days_before_it
+    assert input_days(client, dataset) == ("2010-11-24", "2010-12-23")
+E   AssertionError: assert ('2010-11-25', '2010-12-24') == ('2010-11-24', '2010-12-23')
+E     
+E     At index 0 diff: '2010-11-25' != '2010-11-24'
+E     Use -v to get more diff
+_________ test_future_date_uses_the_30_days_before_it[forecast_date] __________
+backend\tests\test_start_dates.py:68: in test_future_date_uses_the_30_days_before_it
+    assert input_days(client, dataset) == ("2010-11-24", "2010-12-23")
+E   AssertionError: assert ('2010-11-25', '2010-12-24') == ('2010-11-24', '2010-12-23')
+E     
+E     At index 0 diff: '2010-11-25' != '2010-11-24'
+E     Use -v to get more diff
+____________ test_future_date_uses_the_30_days_before_it[predict] _____________
+backend\tests\test_start_dates.py:68: in test_future_date_uses_the_30_days_before_it
+    assert input_days(client, dataset) == ("2010-11-24", "2010-12-23")
+E   AssertionError: assert ('2010-11-25', '2010-12-24') == ('2010-11-24', '2010-12-23')
+E     
+E     At index 0 diff: '2010-11-25' != '2010-11-24'
+E     Use -v to get more diff
+============================== warnings summary ===============================
+C:\Users\Abhay\AppData\Local\Programs\Python\Python311\Lib\site-packages\anyio\pytest_plugin.py:14
+  C:\Users\Abhay\AppData\Local\Programs\Python\Python311\Lib\site-packages\anyio\pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED backend/tests/test_start_dates.py::test_future_date_uses_the_30_days_before_it[what_if]
+FAILED backend/tests/test_start_dates.py::test_future_date_uses_the_30_days_before_it[forecast_date]
+FAILED backend/tests/test_start_dates.py::test_future_date_uses_the_30_days_before_it[predict]
+============ 3 failed, 5 passed, 67 deselected, 1 warning in 1.83s ============

@@ -1,0 +1,9 @@
+﻿Date: 26 Dec 2026, 13:59:01
+Before Stop Demo.bat
+  servers on ports: 5005, 5173
+  window: cmd  /k ""C:\Users\Abhay\AppData\Local\Programs\Python\Python311\python.exe" -m backend.api.app"
+  window: cmd  /k "npx vite --port 5173 --strictPort"
+After Stop Demo.bat
+  servers on ports: none
+  demo command windows still open: 0
+  other windows open before: 10, of which closed: 0

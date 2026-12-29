@@ -1,0 +1,44 @@
+============================= test session starts =============================
+platform win32 -- Python 3.11.0, pytest-9.2.0, pluggy-1.7.0
+rootdir: d:\Saber\Christ University\Semester 7\sustainnova-climate-digitwin
+plugins: anyio-4.14.1
+collected 14 items
+
+backend\tests\test_future_outlooks.py FFFF..........                     [100%]
+
+================================== FAILURES ===================================
+__________________ test_unknown_scenario_returns_400[banana] __________________
+backend\tests\test_future_outlooks.py:12: in test_unknown_scenario_returns_400
+    assert res.status_code == 400
+E   assert 200 == 400
+E    +  where 200 = <WrapperTestResponse streamed [200 OK]>.status_code
+_____________________ test_unknown_scenario_returns_400[] _____________________
+backend\tests\test_future_outlooks.py:12: in test_unknown_scenario_returns_400
+    assert res.status_code == 400
+E   assert 200 == 400
+E    +  where 200 = <WrapperTestResponse streamed [200 OK]>.status_code
+________________ test_unknown_scenario_returns_400[Immediate] _________________
+backend\tests\test_future_outlooks.py:12: in test_unknown_scenario_returns_400
+    assert res.status_code == 400
+E   assert 200 == 400
+E    +  where 200 = <WrapperTestResponse streamed [200 OK]>.status_code
+____________ test_unknown_scenario_returns_400[upcoming_monsoon ] _____________
+backend\tests\test_future_outlooks.py:12: in test_unknown_scenario_returns_400
+    assert res.status_code == 400
+E   assert 200 == 400
+E    +  where 200 = <WrapperTestResponse streamed [200 OK]>.status_code
+============================== warnings summary ===============================
+C:\Users\Abhay\AppData\Local\Programs\Python\Python311\Lib\site-packages\anyio\pytest_plugin.py:14
+  C:\Users\Abhay\AppData\Local\Programs\Python\Python311\Lib\site-packages\anyio\pytest_plugin.py:14: PytestRemovedIn10Warning: _pytest.python.CallSpec2 has been renamed to CallSpec.
+  The CallSpec2 alias will be removed in pytest 10.
+  Update imports to use CallSpec instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#callspec2-renamed
+    from _pytest.python import CallSpec2
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED backend/tests/test_future_outlooks.py::test_unknown_scenario_returns_400[banana]
+FAILED backend/tests/test_future_outlooks.py::test_unknown_scenario_returns_400[]
+FAILED backend/tests/test_future_outlooks.py::test_unknown_scenario_returns_400[Immediate]
+FAILED backend/tests/test_future_outlooks.py::test_unknown_scenario_returns_400[upcoming_monsoon ]
+=================== 4 failed, 10 passed, 1 warning in 2.50s ===================

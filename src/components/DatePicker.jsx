@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 import { Calendar, ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react'
+import { longDate, toISO } from '../formatDate'
 import './DatePicker.css'
 
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']
@@ -8,22 +9,9 @@ const MONTH_NAMES = [
   'July', 'August', 'September', 'October', 'November', 'December'
 ]
 
-function toISO(date) {
-  const yyyy = date.getFullYear()
-  const mm = String(date.getMonth() + 1).padStart(2, '0')
-  const dd = String(date.getDate()).padStart(2, '0')
-  return `${yyyy}-${mm}-${dd}`
-}
-
 function parseISO(isoStr) {
   const [y, m, d] = isoStr.split('-').map(Number)
   return new Date(y, m - 1, d)
-}
-
-function formatPretty(isoStr) {
-  if (!isoStr) return 'Select a date'
-  const d = parseISO(isoStr)
-  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 function buildMonthGrid(year, month) {
@@ -53,7 +41,7 @@ function buildMonthGrid(year, month) {
  * which renders with generic OS chrome that clashes with the app's design language).
  * `value` / `onChange` use plain 'YYYY-MM-DD' strings throughout, matching the API contract.
  */
-export function DatePicker({ value, onChange, minDate }) {
+export function DatePicker({ value, onChange, minDate, maxDate }) {
   const [isOpen, setIsOpen] = useState(false)
   const [viewDate, setViewDate] = useState(() => (value ? parseISO(value) : new Date()))
   const containerRef = useRef(null)
@@ -83,6 +71,7 @@ export function DatePicker({ value, onChange, minDate }) {
   }, [isOpen])
 
   const todayISO = toISO(new Date())
+  const isAllowed = (iso) => (!minDate || iso >= minDate) && (!maxDate || iso <= maxDate)
   const cells = buildMonthGrid(viewDate.getFullYear(), viewDate.getMonth())
 
   const goToPrevMonth = () => setViewDate(new Date(viewDate.getFullYear(), viewDate.getMonth() - 1, 1))
@@ -90,7 +79,7 @@ export function DatePicker({ value, onChange, minDate }) {
 
   const selectDate = (date) => {
     const iso = toISO(date)
-    if (minDate && iso < minDate) return
+    if (!isAllowed(iso)) return
     onChange(iso)
     setIsOpen(false)
   }
@@ -109,7 +98,7 @@ export function DatePicker({ value, onChange, minDate }) {
         onClick={() => setIsOpen((v) => !v)}
       >
         <Calendar size={14} />
-        <span>{formatPretty(value)}</span>
+        <span>{value ? longDate(value) : 'Select a date'}</span>
         <ChevronDown size={13} className="date-picker-chevron" />
       </button>
 
@@ -136,7 +125,7 @@ export function DatePicker({ value, onChange, minDate }) {
           <div className="date-picker-grid">
             {cells.map(({ date, outside }, i) => {
               const iso = toISO(date)
-              const isDisabled = Boolean(minDate && iso < minDate)
+              const isDisabled = !isAllowed(iso)
               const isSelected = iso === value
               const isToday = iso === todayISO
               const classes = [
@@ -160,11 +149,13 @@ export function DatePicker({ value, onChange, minDate }) {
             })}
           </div>
 
-          <div className="date-picker-footer">
-            <button type="button" className="date-picker-today-btn" onClick={jumpToToday}>
-              Jump to Today
-            </button>
-          </div>
+          {isAllowed(todayISO) && (
+            <div className="date-picker-footer">
+              <button type="button" className="date-picker-today-btn" onClick={jumpToToday}>
+                Jump to Today
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -1,0 +1,8 @@
+POST /api/predict  5
+  -> 400  {"error":"Send a JSON object with 'date' or 'sequence'"}
+POST /api/predict  "date"
+  -> 400  {"error":"Send a JSON object with 'date' or 'sequence'"}
+POST /api/predict  ["date"]
+  -> 400  {"error":"Send a JSON object with 'date' or 'sequence'"}
+POST /api/predict  [1, 2]
+  -> 400  {"error":"Send a JSON object with 'date' or 'sequence'"}

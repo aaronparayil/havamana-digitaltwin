@@ -45,6 +45,10 @@ NUM_CHANNELS = len(CHANNELS)
 SEQ_LEN_IN = 30    # 30 historical days input
 SEQ_LEN_OUT = 14   # 14 future days forecast lookahead
 
+# How far past today a forecast may start. Later dates would only reuse the same
+# recorded days again, because the IMD record ends in 2025.
+MAX_YEARS_AHEAD = 1
+
 # Chronological Data Splits
 START_YEAR = 2010
 END_YEAR = 2025
@@ -60,5 +64,13 @@ EPOCHS = 20
 EARLY_STOPPING_PATIENCE = 4
 
 # Flask API config
-API_HOST = "0.0.0.0"
+# 127.0.0.1 means only this computer can connect. The website forwards /api requests
+# to it (vite.config.js), so other devices never need to reach it directly.
+API_HOST = os.environ.get("HAVAMANA_API_HOST", "127.0.0.1")
 API_PORT = 5005
+
+# Websites whose pages may read the API's answers from a browser. Add more with
+# HAVAMANA_CORS_ORIGINS, separated by commas.
+CORS_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"] + [
+    origin.strip() for origin in os.environ.get("HAVAMANA_CORS_ORIGINS", "").split(",") if origin.strip()
+]

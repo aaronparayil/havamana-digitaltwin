@@ -1,0 +1,129 @@
+/* What-If page: layout only. Cards, buttons, sliders, legends and banners are
+   shared with the Model page and styled in ModelSimulation.css. */
+
+.whatif-controls {
+  align-items: flex-end;
+  gap: var(--space-5);
+}
+
+.whatif-date {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.whatif-slider {
+  flex: 1 1 220px;
+}
+
+.whatif-slider-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: var(--space-2);
+}
+
+.whatif-slider output {
+  font: 600 14px/1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.whatif-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.whatif-actions .preset-btn {
+  padding: 9px var(--space-4);
+}
+
+.whatif-actions .preset-btn:disabled {
+  opacity: 0.7;
+  cursor: progress;
+}
+
+.whatif-save {
+  justify-content: flex-start;
+}
+
+.whatif-save input {
+  width: 280px;
+  max-width: 100%;
+  font-family: var(--font-sans);
+}
+
+.whatif-save .preset-btn {
+  padding: 9px var(--space-4);
+}
+
+.whatif-save .preset-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.whatif-save span {
+  color: var(--ink-secondary);
+  font: 400 13px/1.5 var(--font-sans);
+}
+
+.whatif-save a {
+  color: var(--accent);
+}
+
+.whatif-save .whatif-save-error {
+  color: var(--status-warning);
+}
+
+.whatif-loading,
+.whatif-stale {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink-secondary);
+  font: 400 13px/1.5 var(--font-sans);
+}
+
+.whatif-loading {
+  justify-content: center;
+  min-height: 320px;
+  background: var(--surface-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.whatif-stale {
+  display: block;
+  margin-bottom: var(--space-4);
+}
+
+.whatif-stale strong {
+  color: var(--accent);
+}
+
+.whatif-averages {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 760px) {
+  .whatif-averages {
+    grid-template-columns: 1fr;
+  }
+
+  .whatif-controls {
+    align-items: stretch;
+  }
+
+  .whatif-controls .whatif-slider {
+    flex: 0 0 auto;
+    max-width: none;
+  }
+}
+
+/* The Model page hides middle tick labels on phones; these sliders have only three. */
+.whatif-slider .timeline-ticks > span:nth-child(2):not(:first-child):not(:last-child) {
+  display: inline;
+  visibility: visible;
+}

@@ -1,7 +1,7 @@
 """
 Visualization generator for the Climate Digital Twin forecasting system:
 1. Actual vs Predicted spatial maps (side-by-side)
-2. 2D Spatial Error Maps (MAE / RMSE distribution over India)
+2. 2D Spatial Error Maps (MAE / RMSE distribution over Karnataka)
 3. Multi-model baseline comparison charts
 4. Forecast horizon lead-time error curves
 5. City-level actual vs predicted time series (e.g. Bengaluru, Delhi, Mumbai)
@@ -114,10 +114,10 @@ def plot_spatial_error_heatmaps(
     save_path: Optional[Path] = None
 ):
     """
-    Generates 2D spatial MAE error heatmaps across India for each variable.
+    Generates 2D spatial MAE error heatmaps across Karnataka for each variable.
     """
     fig, axes = plt.subplots(1, 3, figsize=(16, 5))
-    fig.suptitle("Spatial Distribution of Mean Absolute Error (MAE) Across India (Test Set)", fontsize=14, fontweight="bold")
+    fig.suptitle("Spatial Distribution of Mean Absolute Error (MAE) Across Karnataka (Test Set)", fontsize=14, fontweight="bold")
     
     extent = [config.LON_MIN, config.LON_MAX, config.LAT_MIN, config.LAT_MAX]
     
